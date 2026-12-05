@@ -1,5 +1,6 @@
 import { dataManager } from '../data/dataManager.js';
 import { dueItems, markPaid, type DueItem } from '../services/recurringService.js';
+import { initPickers } from '../components/datePicker.js';
 import { emptyState, monthPicker, pageHeader } from '../components/ui.js';
 import { escapeHtml, formatMoney } from '../utils/format.js';
 import { addDays, daysInMonth, fmtDate, monthRange, parseDate, todayStr } from '../utils/dateUtils.js';
@@ -24,7 +25,7 @@ export function renderPaymentCalendar(container: HTMLElement): void {
       <div class="min-w-0"><div class="fw-semibold">${escapeHtml(i.bill.name)}</div>
         <div class="small text-body-secondary">${showDate ? i.due + ' · ' : ''}${escapeHtml(catName(i.bill.categoryId))} · ${escapeHtml(personName(i.bill.paidBy))}</div></div>
       <div class="text-end text-nowrap">${money(i.amount)}<div><span class="badge text-bg-${badge(i)}">${statusText(i)}</span></div></div>
-      ${i.paid ? '' : `<button class="btn btn-sm btn-outline-success" data-pay="${i.bill.id}|${i.due}" aria-label="Mark paid"><i class="bi bi-check-lg"></i></button>`}
+      ${i.paid ? '' : `<button class="hf-icon-btn hf-icon-btn-success" data-pay="${i.bill.id}|${i.due}" aria-label="Mark paid"><i class="bi bi-check-lg"></i></button>`}
     </div>`;
 
   const upcoming = (days: number) => dueItems(data, today, addDays(today, days)).filter((i) => !i.paid && matches(i));
@@ -87,6 +88,7 @@ export function renderPaymentCalendar(container: HTMLElement): void {
       </div>
     </div>`;
 
+  initPickers(container);
   const bind = (id: string, key: 'person' | 'category' | 'status' | 'month') =>
     container.querySelector(`#${id}`)!.addEventListener('change', (e) => {
       const v = (e.target as HTMLInputElement).value;

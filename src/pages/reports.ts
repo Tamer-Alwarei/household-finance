@@ -2,6 +2,7 @@ import { dataManager } from '../data/dataManager.js';
 import { incomeVsExpensesByMonth, sharedVsIndividual, spendingByCategory, spendingByPerson, toCsv } from '../services/reportService.js';
 import { amountOn } from '../services/recurringService.js';
 import { drawChart } from '../components/charts.js';
+import { dateField, initPickers } from '../components/datePicker.js';
 import { downloadFile, pageHeader } from '../components/ui.js';
 import { escapeHtml, formatMoney } from '../utils/format.js';
 import { addMonthKey, monthRange, todayStr } from '../utils/dateUtils.js';
@@ -21,8 +22,8 @@ export function renderReports(container: HTMLElement): void {
     ${pageHeader('Reports', `<button class="btn btn-outline-secondary btn-sm" data-export="csv"><i class="bi bi-filetype-csv me-1"></i>CSV</button>
       <button class="btn btn-outline-secondary btn-sm" data-export="json"><i class="bi bi-filetype-json me-1"></i>JSON</button>`)}
     <div class="row g-2 mb-3">
-      <div class="col-6 col-md-3"><label class="form-label small" for="rp-from">From</label><input class="form-control form-control-sm" type="date" id="rp-from" value="${range.from}"></div>
-      <div class="col-6 col-md-3"><label class="form-label small" for="rp-to">To</label><input class="form-control form-control-sm" type="date" id="rp-to" value="${range.to}"></div>
+      <div class="col-6 col-md-3"><label class="form-label small" for="rp-from">From</label>${dateField({ id: 'rp-from', value: range.from, ariaLabel: 'From', small: true })}</div>
+      <div class="col-6 col-md-3"><label class="form-label small" for="rp-to">To</label>${dateField({ id: 'rp-to', value: range.to, ariaLabel: 'To', small: true })}</div>
     </div>
     <div class="row g-3">
       <div class="col-12 col-lg-6"><div class="card h-100"><div class="card-body"><h2 class="h5">Spending by category</h2><div style="height:260px"><canvas id="rp-cat"></canvas></div></div></div></div>
@@ -43,6 +44,7 @@ export function renderReports(container: HTMLElement): void {
     options: { responsive: true, maintainAspectRatio: false },
   });
 
+  initPickers(container);
   for (const key of ['from', 'to'] as const) {
     container.querySelector(`#rp-${key}`)!.addEventListener('change', (e) => {
       const v = (e.target as HTMLInputElement).value;

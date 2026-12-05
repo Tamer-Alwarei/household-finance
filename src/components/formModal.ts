@@ -1,4 +1,5 @@
 import { ensureModal, hideModal, showModal } from './modal.js';
+import { dateField, initPickers, monthField } from './datePicker.js';
 import { escapeHtml } from '../utils/format.js';
 
 export interface Field {
@@ -42,6 +43,9 @@ function fieldHtml(f: Field): string {
     input = `<textarea class="form-control" name="${f.name}" id="${id}" rows="2">${escapeHtml(String(v))}</textarea>`;
   } else if (f.type === 'checkbox') {
     return `<div class="${col}"><div class="form-check"><input class="form-check-input" type="checkbox" name="${f.name}" id="${id}" ${v ? 'checked' : ''}><label class="form-check-label" for="${id}">${escapeHtml(f.label)}</label></div></div>`;
+  } else if (f.type === 'date' || f.type === 'month') {
+    const picker = f.type === 'date' ? dateField : monthField;
+    input = picker({ id, name: f.name, value: String(v), ariaLabel: f.label, required: f.required });
   } else {
     input = `<input class="form-control" type="${f.type}" ${f.type === 'number' ? `step="${f.step ?? '0.01'}"` : ''} name="${f.name}" id="${id}" value="${escapeHtml(String(v))}" ${f.required ? 'required' : ''}>`;
   }
@@ -52,6 +56,7 @@ export function openForm(cfg: FormConfig): void {
   const modal = ensureModal('generic-modal', SHELL);
   modal.querySelector('#gf-title')!.textContent = cfg.title;
   modal.querySelector('#gf-body')!.innerHTML = cfg.fields.map(fieldHtml).join('');
+  initPickers(modal);
   const err = modal.querySelector<HTMLElement>('#gf-error')!;
   err.hidden = true;
   const form = modal.querySelector<HTMLFormElement>('#gf-form')!;

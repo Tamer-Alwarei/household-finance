@@ -1,1 +1,5 @@
 node_modules/
+
+# Generated output: recreate with `npm run build` and `npm run vendor`.
+assets/js/
+vendor/

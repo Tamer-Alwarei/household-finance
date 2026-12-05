@@ -2,7 +2,7 @@ import { dataManager } from '../data/dataManager.js';
 import { balances, outstanding } from '../services/settlementService.js';
 import { openForm } from '../components/formModal.js';
 import { confirmDialog } from '../components/confirmationDialog.js';
-import { emptyState, pageHeader, personOptions } from '../components/ui.js';
+import { emptyState, pageHeader, personBadge, personOptions, pill } from '../components/ui.js';
 import { escapeHtml, formatMoney } from '../utils/format.js';
 import { generateId } from '../utils/idGenerator.js';
 import { todayStr } from '../utils/dateUtils.js';
@@ -11,6 +11,7 @@ export function renderSettlements(container: HTMLElement): void {
   const { data } = dataManager;
   const money = (n: number) => formatMoney(n, data.settings.currency);
   const name = (id: string) => escapeHtml(data.people.find((p) => p.id === id)?.name ?? id);
+  const badge = (id: string) => personBadge(data.people.find((p) => p.id === id)?.name ?? id, id);
   const rows = balances(data);
   const owe = outstanding(data);
   const history = [...data.settlements].sort((a, b) => b.date.localeCompare(a.date));
@@ -23,15 +24,15 @@ export function renderSettlements(container: HTMLElement): void {
     <div class="card mb-3"><div class="table-responsive"><table class="table align-middle mb-0">
       <thead><tr><th>Person</th><th class="text-end">Paid</th><th class="text-end">Responsible</th>
         <th class="text-end d-none d-md-table-cell">Settled out</th><th class="text-end d-none d-md-table-cell">Settled in</th><th class="text-end">Net</th></tr></thead>
-      <tbody>${rows.map((r) => `<tr><td>${name(r.personId)}</td><td class="text-end">${money(r.paid)}</td><td class="text-end">${money(r.responsible)}</td>
+      <tbody>${rows.map((r) => `<tr><td>${badge(r.personId)}</td><td class="text-end">${money(r.paid)}</td><td class="text-end">${money(r.responsible)}</td>
         <td class="text-end d-none d-md-table-cell">${money(r.settledOut)}</td><td class="text-end d-none d-md-table-cell">${money(r.settledIn)}</td>
-        <td class="text-end ${r.net < 0 ? 'text-negative' : 'text-positive'}">${r.net > 0 ? 'Is owed ' : r.net < 0 ? 'Owes ' : ''}${money(Math.abs(r.net))}</td></tr>`).join('')}</tbody>
+        <td class="text-end">${r.net === 0 ? money(0) : pill(`${r.net > 0 ? 'Is owed ' : 'Owes '}${money(Math.abs(r.net))}`, r.net < 0 ? 'negative' : 'positive')}</td></tr>`).join('')}</tbody>
     </table></div></div>
     <h2 class="h5">Settlement history</h2>
     <div class="card"><div class="table-responsive">${history.length ? `<table class="table align-middle mb-0">
       <thead><tr><th>Date</th><th>From → To</th><th class="d-none d-md-table-cell">Note</th><th class="text-end">Amount</th><th></th></tr></thead>
-      <tbody>${history.map((s) => `<tr><td>${s.date}</td><td>${name(s.from)} → ${name(s.to)}</td><td class="d-none d-md-table-cell">${escapeHtml(s.note ?? '')}</td>
-        <td class="text-end">${money(s.amount)}</td><td class="text-end"><button class="btn btn-sm btn-outline-danger" data-action="delete" data-id="${s.id}" aria-label="Delete"><i class="bi bi-trash"></i></button></td></tr>`).join('')}</tbody></table>` : emptyState('No settlements recorded yet.')}</div></div>
+      <tbody>${history.map((s) => `<tr><td>${s.date}</td><td>${badge(s.from)} <i class="bi bi-arrow-right mx-1 text-body-secondary"></i> ${badge(s.to)}</td><td class="d-none d-md-table-cell">${escapeHtml(s.note ?? '')}</td>
+        <td class="text-end">${money(s.amount)}</td><td class="text-end"><button class="hf-icon-btn hf-icon-btn-danger" data-action="delete" data-id="${s.id}" aria-label="Delete"><i class="bi bi-trash-fill"></i></button></td></tr>`).join('')}</tbody></table>` : emptyState('No settlements recorded yet.')}</div></div>
     <p class="small text-body-secondary mt-2">Settlements only move money between the two people. They never count as household income or expenses.</p>`;
 
   container.onclick = async (e) => {

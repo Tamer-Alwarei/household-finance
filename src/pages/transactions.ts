@@ -2,7 +2,9 @@ import { dataManager } from '../data/dataManager.js';
 import type { Sharing, SharingMethod, Transaction, TransactionType } from '../models/types.js';
 import { validateTransaction } from '../services/validationService.js';
 import { confirmDialog } from '../components/confirmationDialog.js';
+import { dateField, initPickers } from '../components/datePicker.js';
 import { ensureModal, hideModal, showModal } from '../components/modal.js';
+import { personBadge, pill } from '../components/ui.js';
 import { escapeHtml, formatMoney } from '../utils/format.js';
 import { generateId } from '../utils/idGenerator.js';
 
@@ -54,13 +56,13 @@ function tableRowsHtml(): string {
       <td>${escapeHtml(t.title)}<div class="d-md-none small text-body-secondary">${escapeHtml(catName(t.categoryId))}</div></td>
       <td class="d-none d-md-table-cell">${escapeHtml(catName(t.categoryId))}</td>
       <td class="d-none d-lg-table-cell">${escapeHtml(cap(t.type))}</td>
-      <td class="d-none d-lg-table-cell">${escapeHtml(personName(t.paidBy))}</td>
-      <td class="d-none d-xl-table-cell"><span class="badge text-bg-${t.status === 'paid' ? 'success' : t.status === 'overdue' ? 'danger' : 'secondary'}">${t.status}</span></td>
-      <td class="text-end text-nowrap ${t.type === 'income' ? 'text-positive' : ''}">${t.type === 'income' ? '+' : ''}${money(t.amount)}</td>
+      <td class="d-none d-lg-table-cell">${personBadge(personName(t.paidBy), t.paidBy)}</td>
+      <td class="d-none d-xl-table-cell">${pill(t.status, t.status === 'paid' ? 'positive' : t.status === 'overdue' ? 'negative' : t.status === 'unpaid' ? 'warning' : 'neutral')}</td>
+      <td class="text-end text-nowrap">${pill(`${t.type === 'income' ? '+' : ''}${money(t.amount)}`, t.type === 'income' ? 'positive' : 'neutral')}</td>
       <td class="text-end text-nowrap">
-        <button class="btn btn-sm btn-outline-secondary" data-action="edit" data-id="${t.id}" aria-label="Edit"><i class="bi bi-pencil"></i></button>
-        <button class="btn btn-sm btn-outline-secondary" data-action="duplicate" data-id="${t.id}" aria-label="Duplicate"><i class="bi bi-copy"></i></button>
-        <button class="btn btn-sm btn-outline-danger" data-action="delete" data-id="${t.id}" aria-label="Delete"><i class="bi bi-trash"></i></button>
+        <button class="hf-icon-btn hf-icon-btn-secondary" data-action="edit" data-id="${t.id}" aria-label="Edit"><i class="bi bi-pencil-fill"></i></button>
+        <button class="hf-icon-btn hf-icon-btn-secondary" data-action="duplicate" data-id="${t.id}" aria-label="Duplicate"><i class="bi bi-copy"></i></button>
+        <button class="hf-icon-btn hf-icon-btn-danger" data-action="delete" data-id="${t.id}" aria-label="Delete"><i class="bi bi-trash-fill"></i></button>
       </td>
     </tr>`).join('');
 }
@@ -218,7 +220,7 @@ function openForm(existing?: Transaction): void {
       <div class="col-12 col-sm-6"><label class="form-label" for="f-amount">Amount (${data.settings.currency})</label>
         <input class="form-control" type="number" step="0.01" min="0" name="amount" id="f-amount" value="${tx.amount || ''}" required></div>
       <div class="col-12 col-sm-6"><label class="form-label" for="f-date">Date</label>
-        <input class="form-control" type="date" name="date" id="f-date" value="${tx.date}" required></div>
+        ${dateField({ id: 'f-date', name: 'date', value: tx.date, ariaLabel: 'Date', required: true })}</div>
       <div class="col-12 col-sm-6"><label class="form-label" for="f-type">Type</label>${sel('type', TYPES.map((t) => ({ v: t, l: cap(t) })), tx.type)}</div>
       <div class="col-12 col-sm-6"><label class="form-label" for="f-categoryId">Category</label>${sel('categoryId', data.categories.map((c) => ({ v: c.id, l: c.name })), tx.categoryId)}</div>
       <div class="col-12 col-sm-6"><label class="form-label" for="f-paidBy">Paid by / recipient</label>${sel('paidBy', data.people.map((p) => ({ v: p.id, l: p.name })), tx.paidBy)}</div>
@@ -232,6 +234,7 @@ function openForm(existing?: Transaction): void {
         <textarea class="form-control" name="notes" id="f-notes" rows="2">${escapeHtml(tx.notes ?? '')}</textarea></div>
     </div>`;
 
+  initPickers(modal);
   const form = modal.querySelector<HTMLFormElement>('#tx-form')!;
   const field = <T extends HTMLElement>(id: string) => form.querySelector<T>(`#f-${id}`)!;
 

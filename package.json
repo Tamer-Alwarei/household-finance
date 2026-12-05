@@ -7,6 +7,7 @@
     "build": "tsc",
     "watch": "tsc --watch",
     "start": "http-server . -p 8123 -c-1",
+    "dev": "concurrently -n tsc,server -c blue,green \"npm:watch\" \"npm:start\"",
     "test": "tsc && node --test tests/*.js"
   },
   "keywords": [],
@@ -14,11 +15,13 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@fontsource/plus-jakarta-sans": "^5.3.0",
     "bootstrap": "^5.3.9",
     "bootstrap-icons": "^1.13.2",
     "chart.js": "^4.6.1"
   },
   "devDependencies": {
+    "concurrently": "^10.1.0",
     "http-server": "^14.1.1",
     "jsdom": "^29.1.1",
     "typescript": "^7.0.2"

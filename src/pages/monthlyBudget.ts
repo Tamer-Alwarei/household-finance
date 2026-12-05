@@ -6,7 +6,8 @@ import { dueItems } from '../services/recurringService.js';
 import { sharedVsIndividual, spendingByPerson } from '../services/reportService.js';
 import type { RolloverRule } from '../models/types.js';
 import { openForm } from '../components/formModal.js';
-import { emptyState, monthPicker, pageHeader, progressBar } from '../components/ui.js';
+import { initPickers } from '../components/datePicker.js';
+import { emptyState, monthPicker, pageHeader, personBadge, pill, progressBar } from '../components/ui.js';
 import { escapeHtml, formatMoney } from '../utils/format.js';
 import { addMonthKey, monthRange, todayStr } from '../utils/dateUtils.js';
 
@@ -41,25 +42,26 @@ export function renderMonthlyBudget(container: HTMLElement): void {
       ${stat('Planned income (average)', plannedIncome)}${stat('Actual income', sum.income, 'text-positive')}
       ${stat('Planned expenses', plannedExpenses)}${stat('Actual expenses', sum.expenses)}
       ${stat('Unpaid recurring (forecast)', expectedRecurring)}${stat('Planned savings', plannedSavings)}
-      ${stat('Actual savings', sum.savings)}${stat('Remaining household budget', sum.remaining, sum.remaining < 0 ? 'text-negative' : 'text-positive')}
+      ${stat('Actual savings', sum.savings)}${stat('Remaining household budget', sum.remaining, `stat-value-hero ${sum.remaining < 0 ? 'text-negative' : 'text-positive'}`)}
     </div>
     <div class="card mb-3"><div class="table-responsive">${rows.length ? `<table class="table align-middle mb-0">
       <thead><tr><th>Category</th><th class="text-end d-none d-lg-table-cell">Base</th><th class="text-end d-none d-lg-table-cell">Rollover</th>
         <th class="text-end">Budget</th><th class="text-end">Actual</th><th class="text-end">Remaining</th><th style="min-width:8rem" class="d-none d-md-table-cell">Used</th><th></th></tr></thead>
       <tbody>${rows.map((r) => `<tr>
-        <td><i class="bi bi-${r.icon} me-1"></i>${escapeHtml(r.name)}<div class="small text-body-secondary">${r.status === 'exceeded' ? '<span class="text-negative">Exceeded</span>' : r.status === 'warning' ? '<span class="text-warning-hf">Approaching limit</span>' : 'Within budget'} · ${escapeHtml(ruleLabel(r.categoryId))}</div></td>
+        <td><i class="bi bi-${r.icon} me-1"></i>${escapeHtml(r.name)}<div class="small text-body-secondary mt-1">${r.status === 'exceeded' ? pill('Exceeded', 'negative') : r.status === 'warning' ? pill('Approaching limit', 'warning') : pill('Within budget', 'positive')} <span class="ms-1">${escapeHtml(ruleLabel(r.categoryId))}</span></div></td>
         <td class="text-end d-none d-lg-table-cell">${money(r.base)}</td><td class="text-end d-none d-lg-table-cell">${money(r.rollover)}</td>
         <td class="text-end">${money(r.planned)}</td><td class="text-end">${money(r.actual)}</td>
-        <td class="text-end ${r.remaining < 0 ? 'text-negative' : 'text-positive'}">${r.remaining < 0 ? '-' : ''}${money(Math.abs(r.remaining))}</td>
+        <td class="text-end">${pill(`${r.remaining < 0 ? '-' : ''}${money(Math.abs(r.remaining))}`, r.remaining < 0 ? 'negative' : 'positive')}</td>
         <td class="d-none d-md-table-cell">${progressBar(r.percent, r.status, r.name)}<div class="small text-body-secondary">${r.percent}%</div></td>
-        <td class="text-end"><button class="btn btn-sm btn-outline-secondary" data-action="edit" data-id="${r.categoryId}" aria-label="Edit budget"><i class="bi bi-pencil"></i></button></td></tr>`).join('')}</tbody></table>` : emptyState('No budgets or spending in this month.')}</div></div>
+        <td class="text-end"><button class="hf-icon-btn hf-icon-btn-secondary" data-action="edit" data-id="${r.categoryId}" aria-label="Edit budget"><i class="bi bi-pencil-fill"></i></button></td></tr>`).join('')}</tbody></table>` : emptyState('No budgets or spending in this month.')}</div></div>
     <div class="row g-3">
       <div class="col-12 col-md-6"><div class="card h-100"><div class="card-body"><h2 class="h6">Shared vs individual expenses</h2>
         <div>Shared: ${money(split.shared)}</div><div>Individual: ${money(split.individual)}</div></div></div></div>
       <div class="col-12 col-md-6"><div class="card h-100"><div class="card-body"><h2 class="h6">Responsibility per person</h2>
-        ${persons.map((p) => `<div>${escapeHtml(p.name)}: ${money(p.responsible)} <span class="text-body-secondary">(paid ${money(p.paid)})</span></div>`).join('')}</div></div></div>
+        ${persons.map((p) => `<div class="mb-1">${personBadge(p.name)}: ${money(p.responsible)} <span class="text-body-secondary">(paid ${money(p.paid)})</span></div>`).join('')}</div></div></div>
     </div>`;
 
+  initPickers(container);
   container.querySelector('#mb-month')!.addEventListener('change', (e) => {
     const v = (e.target as HTMLInputElement).value;
     if (v) { view.month = v; renderMonthlyBudget(container); }

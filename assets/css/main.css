@@ -1,8 +1,95 @@
 :root {
   --hf-positive: #198754;
-  --hf-negative: #dc3545;
-  --hf-warning: #fd7e14;
+  --hf-negative: #e11d48;
+  --hf-warning: #f59e0b;
+
+  /* Purple theme: overrides Bootstrap's primary color tokens. */
+  --bs-primary: #7c3aed;
+  --bs-primary-rgb: 124, 58, 237;
+  --bs-primary-text-emphasis: #4c1d95;
+  --bs-primary-bg-subtle: #ede9fe;
+  --bs-primary-border-subtle: #c4b5fd;
+  --bs-link-color: #7c3aed;
+  --bs-link-color-rgb: 124, 58, 237;
+  --bs-link-hover-color: #6d28d9;
+  --bs-link-hover-color-rgb: 109, 40, 217;
+
+  /* Rose/amber instead of Bootstrap's stock red/orange so alerts, badges and pills read as part of
+     the same purple-led palette instead of clashing with it. */
+  --bs-danger: #e11d48;
+  --bs-danger-rgb: 225, 29, 72;
+  --bs-danger-text-emphasis: #9f1239;
+  --bs-danger-bg-subtle: #ffe4e6;
+  --bs-danger-border-subtle: #fecdd3;
+  --bs-warning: #f59e0b;
+  --bs-warning-rgb: 245, 158, 11;
+  --bs-warning-text-emphasis: #92400e;
+  --bs-warning-bg-subtle: #fef3c7;
+  --bs-warning-border-subtle: #fde68a;
+
+  /* Explicit fallback stack (not a self-reference to --bs-font-sans-serif, which would be an
+     invalid cycle and silently fall back to the browser's serif default). */
+  --bs-font-sans-serif: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
+
+body { font-family: var(--bs-font-sans-serif); }
+h1, h2, h3, h4, h5, h6 { font-family: var(--bs-font-sans-serif); font-weight: 800; }
+.btn { font-family: var(--bs-font-sans-serif); font-weight: 600; }
+
+/* Bootstrap bakes button/form colors in as literal hex per-component, so the primary
+   color needs explicit overrides here in addition to the CSS variables above. */
+.btn-primary {
+  --bs-btn-bg: #7c3aed;
+  --bs-btn-border-color: #7c3aed;
+  --bs-btn-hover-bg: #6d28d9;
+  --bs-btn-hover-border-color: #6025ba;
+  --bs-btn-active-bg: #5b21b6;
+  --bs-btn-active-border-color: #5520a9;
+  --bs-btn-disabled-bg: #7c3aed;
+  --bs-btn-disabled-border-color: #7c3aed;
+  --bs-btn-focus-shadow-rgb: 124, 58, 237;
+}
+.btn-outline-primary {
+  --bs-btn-color: #7c3aed;
+  --bs-btn-border-color: #7c3aed;
+  --bs-btn-hover-bg: #7c3aed;
+  --bs-btn-hover-border-color: #7c3aed;
+  --bs-btn-active-bg: #7c3aed;
+  --bs-btn-active-border-color: #7c3aed;
+  --bs-btn-disabled-color: #7c3aed;
+  --bs-btn-disabled-border-color: #7c3aed;
+  --bs-btn-focus-shadow-rgb: 124, 58, 237;
+}
+.form-check-input:checked { background-color: #7c3aed; border-color: #7c3aed; }
+.form-control:focus, .form-select:focus { border-color: var(--bs-primary-border-subtle); box-shadow: 0 0 0 .25rem rgba(124, 58, 237, .25); }
+
+/* Same as .btn-primary above: Bootstrap bakes these as literal hex, so the rose/amber theme
+   colors need repeating here too. */
+.btn-danger {
+  --bs-btn-bg: #e11d48;
+  --bs-btn-border-color: #e11d48;
+  --bs-btn-hover-bg: #c01342;
+  --bs-btn-hover-border-color: #b5123d;
+  --bs-btn-active-bg: #9f1239;
+  --bs-btn-active-border-color: #951135;
+  --bs-btn-disabled-bg: #e11d48;
+  --bs-btn-disabled-border-color: #e11d48;
+  --bs-btn-focus-shadow-rgb: 225, 29, 72;
+}
+.btn-warning {
+  --bs-btn-bg: #f59e0b;
+  --bs-btn-border-color: #f59e0b;
+  --bs-btn-hover-bg: #d9870a;
+  --bs-btn-hover-border-color: #cc7f09;
+  --bs-btn-active-bg: #b56f08;
+  --bs-btn-active-border-color: #ab6908;
+  --bs-btn-disabled-bg: #f59e0b;
+  --bs-btn-disabled-border-color: #f59e0b;
+  --bs-btn-focus-shadow-rgb: 245, 158, 11;
+}
+
+/* Top bar gets a subtle purple gradient instead of flat dark. */
+header.navbar.bg-dark { background: linear-gradient(135deg, #3b0764, #7c3aed) !important; }
 
 /* Sidebar sticks beside the content from the lg breakpoint (>=992px). */
 @media (min-width: 992px) {
@@ -29,8 +116,152 @@
 .text-negative { color: var(--hf-negative); }
 .text-warning-hf { color: var(--hf-warning); }
 
-.stat-value { font-size: 1.35rem; font-weight: 600; }
+.stat-value { font-size: 1.35rem; font-weight: 700; }
 /* Larger numbers once there is room for them. */
 @media (min-width: 768px) { .stat-value { font-size: 1.6rem; } }
 
+/* Hero variant for the one headline number on a page (e.g. "Remaining budget"), so cards read with
+   a clear visual hierarchy instead of every number being the same size. */
+.stat-value-hero { font-size: 1.75rem; font-weight: 800; }
+@media (min-width: 768px) { .stat-value-hero { font-size: 2.3rem; } }
+
 .progress { height: .6rem; }
+
+/* Fancy calendar dropdown (src/components/datePicker.ts) replacing native date/month inputs. */
+.hf-datepicker { position: relative; display: inline-block; }
+.hf-dp-toggle {
+  text-align: left;
+  background-color: var(--bs-body-bg);
+  color: var(--bs-body-color);
+}
+.hf-dp-toggle .bi-calendar3 { color: var(--bs-secondary-color); transition: color .15s ease, transform .15s ease; }
+.hf-datepicker.hf-open .bi-calendar3 { color: var(--bs-primary); transform: scale(1.1); }
+
+.hf-dp-panel {
+  position: fixed;
+  z-index: 2000;
+  width: 17rem;
+  max-width: calc(100vw - 2rem);
+  background: var(--bs-body-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: .9rem;
+  box-shadow: 0 .75rem 2rem rgba(0, 0, 0, .18), 0 .125rem .35rem rgba(0, 0, 0, .08);
+  padding: .85rem;
+  animation: hf-dp-pop .16s ease-out;
+}
+@keyframes hf-dp-pop {
+  from { opacity: 0; transform: translateY(-6px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
+
+.hf-dp-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: .6rem; }
+.hf-dp-title { font-weight: 600; }
+.hf-dp-nav {
+  border: 0; background: transparent; width: 2rem; height: 2rem; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--bs-body-color); transition: background .15s ease, transform .15s ease;
+}
+.hf-dp-nav:hover { background: var(--bs-primary-bg-subtle); transform: scale(1.08); }
+
+.hf-dp-weekdays {
+  display: grid; grid-template-columns: repeat(7, 1fr); text-align: center;
+  font-size: .72rem; color: var(--bs-secondary-color); margin-bottom: .25rem;
+}
+.hf-dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: .15rem; }
+.hf-dp-day, .hf-dp-day-empty {
+  aspect-ratio: 1; border: 0; background: transparent; border-radius: 50%; font-size: .85rem;
+}
+.hf-dp-day {
+  cursor: pointer; color: var(--bs-body-color);
+  transition: transform .12s ease, background .15s ease, color .15s ease;
+}
+.hf-dp-day:hover { background: var(--bs-primary-bg-subtle); transform: scale(1.1); }
+.hf-dp-day-today { box-shadow: inset 0 0 0 1.5px var(--bs-primary); font-weight: 600; }
+.hf-dp-day-selected, .hf-dp-day-selected:hover {
+  background: linear-gradient(135deg, var(--bs-primary), var(--bs-primary-text-emphasis));
+  color: #fff; font-weight: 600; box-shadow: 0 .2rem .5rem rgba(var(--bs-primary-rgb), .45);
+}
+
+.hf-dp-footer { margin-top: .6rem; text-align: center; }
+.hf-dp-today-btn {
+  border: 0; background: var(--bs-secondary-bg); padding: .25rem .9rem; border-radius: 999px;
+  font-size: .78rem; transition: background .15s ease;
+}
+.hf-dp-today-btn:hover { background: var(--bs-primary-bg-subtle); }
+
+.hf-dp-month-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+.hf-dp-month {
+  border: 0; background: var(--bs-tertiary-bg); border-radius: .6rem; padding: .55rem 0;
+  font-size: .85rem; color: var(--bs-body-color);
+  transition: transform .12s ease, background .15s ease, color .15s ease;
+}
+.hf-dp-month:hover { background: var(--bs-primary-bg-subtle); transform: translateY(-2px); }
+.hf-dp-month-today { box-shadow: inset 0 0 0 1.5px var(--bs-primary); font-weight: 600; }
+.hf-dp-month-selected, .hf-dp-month-selected:hover {
+  background: linear-gradient(135deg, var(--bs-primary), var(--bs-primary-text-emphasis));
+  color: #fff; font-weight: 600; box-shadow: 0 .2rem .5rem rgba(var(--bs-primary-rgb), .4);
+}
+
+/* Fancier tables: tinted uppercase header + rounded corners that match the surrounding card. */
+.card:has(> .table-responsive) { overflow: hidden; }
+.card > .table-responsive { border-radius: inherit; }
+.table > thead > tr > th {
+  background: var(--bs-primary-bg-subtle);
+  color: var(--bs-primary-text-emphasis);
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  border-bottom: 2px solid var(--bs-primary-border-subtle);
+}
+.table-hover > tbody > tr:hover > * { background-color: var(--bs-primary-bg-subtle); --bs-table-accent-bg: transparent; }
+
+/* Small initials avatar used wherever a person's name is shown. */
+.hf-person { display: inline-flex; align-items: center; gap: .4rem; }
+.hf-avatar {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  color: #fff; font-size: .62rem; font-weight: 700;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+}
+
+/* Colored label-style pill for table/card values (money, percentages) that carry a sign or status. */
+.hf-pill {
+  display: inline-block;
+  padding: .2rem .6rem;
+  border-radius: 999px;
+  font-size: .82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hf-pill-positive { background: var(--bs-success-bg-subtle); color: var(--bs-success-text-emphasis); }
+.hf-pill-negative { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
+.hf-pill-warning { background: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); }
+.hf-pill-neutral { background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); }
+
+/* Borderless icon-only buttons for row actions (edit/view/delete/...) in tables and card lists.
+   Deliberately not based on .btn: Bootstrap's base .btn adds its own border/padding that we don't
+   want here. The icon itself carries a solid, intent-colored fill instead of an outlined button. */
+.hf-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
+  font-size: .95rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease, transform .1s ease;
+}
+.hf-icon-btn:active { transform: scale(.92); }
+.hf-icon-btn:disabled { opacity: .4; cursor: default; pointer-events: none; }
+.hf-icon-btn-secondary { color: var(--bs-primary); }
+.hf-icon-btn-secondary:hover, .hf-icon-btn-secondary:focus-visible { background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); }
+.hf-icon-btn-danger { color: var(--bs-danger); }
+.hf-icon-btn-danger:hover, .hf-icon-btn-danger:focus-visible { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
+.hf-icon-btn-success { color: var(--hf-positive); }
+.hf-icon-btn-success:hover, .hf-icon-btn-success:focus-visible { background: var(--bs-success-bg-subtle); color: var(--bs-success-text-emphasis); }

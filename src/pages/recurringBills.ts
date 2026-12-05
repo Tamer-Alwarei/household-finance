@@ -44,9 +44,9 @@ export function renderRecurringBills(container: HTMLElement): void {
         <td class="d-none d-md-table-cell">${b.active ? nextDue(b) : '-'}</td>
         <td class="d-none d-xl-table-cell small">${shareText(b)}</td>
         <td class="text-end text-nowrap">
-          <button class="btn btn-sm btn-outline-secondary" data-action="history" data-id="${b.id}" aria-label="Price history"><i class="bi bi-graph-up"></i></button>
-          <button class="btn btn-sm btn-outline-secondary" data-action="edit" data-id="${b.id}" aria-label="Edit"><i class="bi bi-pencil"></i></button>
-          <button class="btn btn-sm btn-outline-danger" data-action="delete" data-id="${b.id}" aria-label="Delete"><i class="bi bi-trash"></i></button></td></tr>`).join('')}</tbody></table>` : emptyState('No recurring bills yet.')}</div></div>`;
+          <button class="hf-icon-btn hf-icon-btn-secondary" data-action="history" data-id="${b.id}" aria-label="Price history"><i class="bi bi-graph-up"></i></button>
+          <button class="hf-icon-btn hf-icon-btn-secondary" data-action="edit" data-id="${b.id}" aria-label="Edit"><i class="bi bi-pencil-fill"></i></button>
+          <button class="hf-icon-btn hf-icon-btn-danger" data-action="delete" data-id="${b.id}" aria-label="Delete"><i class="bi bi-trash-fill"></i></button></td></tr>`).join('')}</tbody></table>` : emptyState('No recurring bills yet.')}</div></div>`;
 
   container.onclick = async (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');

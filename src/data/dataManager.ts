@@ -2,6 +2,7 @@ import type { AppData, Transaction } from '../models/types.js';
 import { LocalStorageAdapter, type StorageAdapter } from './storage.js';
 import { createDefaultData, addDemoData, removeDemoData } from './defaults.js';
 import { migrate } from './dataMigration.js';
+import { autoSnapshotIfNeeded } from './versionManager.js';
 
 type Listener = () => void;
 
@@ -14,6 +15,7 @@ class DataManager {
 
   constructor() {
     this.data = this.read();
+    try { autoSnapshotIfNeeded(this.data); } catch { /* best-effort: never block app startup on versioning */ }
   }
 
   private read(): AppData {

@@ -2,7 +2,7 @@ import { dataManager } from '../data/dataManager.js';
 import type { Debt } from '../models/types.js';
 import { openForm } from '../components/formModal.js';
 import { confirmDialog } from '../components/confirmationDialog.js';
-import { emptyState, pageHeader, personOptions, progressBar } from '../components/ui.js';
+import { emptyState, pageHeader, personBadge, personOptions, progressBar } from '../components/ui.js';
 import { escapeHtml, formatMoney, roundMoney } from '../utils/format.js';
 import { generateId } from '../utils/idGenerator.js';
 import { todayStr } from '../utils/dateUtils.js';
@@ -16,11 +16,11 @@ export function renderDebts(container: HTMLElement): void {
   const active = data.debts.filter((d) => d.balance > 0);
   const totalBalance = active.reduce((s, d) => s + d.balance, 0);
   const monthly = active.reduce((s, d) => s + d.monthlyPayment, 0);
-  const stat = (label: string, v: string) => `<div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-body-secondary">${label}</div><div class="stat-value">${v}</div></div></div></div>`;
+  const stat = (label: string, v: string, cls = '') => `<div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-body-secondary">${label}</div><div class="stat-value ${cls}">${v}</div></div></div></div>`;
 
   container.innerHTML = `
     ${pageHeader('Debts', '<button class="btn btn-primary btn-sm" data-action="add"><i class="bi bi-plus-lg me-1"></i>Add debt</button>', 'Principal repayment is not consumption; interest is a financing cost.')}
-    <div class="row g-3 mb-3">${stat('Outstanding debt', money(totalBalance))}${stat('Monthly payments', money(monthly))}${stat('Annual payments', money(monthly * 12))}${stat('Interest this month (est.)', money(active.reduce((s, d) => s + monthlyInterest(d), 0)))}</div>
+    <div class="row g-3 mb-3">${stat('Outstanding debt', money(totalBalance), 'stat-value-hero')}${stat('Monthly payments', money(monthly))}${stat('Annual payments', money(monthly * 12))}${stat('Interest this month (est.)', money(active.reduce((s, d) => s + monthlyInterest(d), 0)))}</div>
     <div class="row g-3">${data.debts.length ? data.debts.map((d) => {
       const paid = Math.max(0, d.original - d.balance);
       const pct = d.original > 0 ? Math.round((paid / d.original) * 100) : 0;
@@ -28,12 +28,12 @@ export function renderDebts(container: HTMLElement): void {
       const who = data.people.find((p) => p.id === d.responsible)?.name ?? d.responsible;
       return `<div class="col-12 col-lg-6"><div class="card h-100"><div class="card-body">
         <h2 class="h5">${escapeHtml(d.name)} <small class="text-body-secondary">${escapeHtml(d.lender)}</small></h2>
-        <div>Remaining ${money(d.balance)} of ${money(d.original)} · ${d.rate}% interest · ${escapeHtml(who)}</div>
+        <div>Remaining ${money(d.balance)} of ${money(d.original)} · ${d.rate}% interest · ${personBadge(who, d.responsible)}</div>
         ${progressBar(pct, 'ok', d.name)}<div class="small text-body-secondary mb-1">${pct}% repaid</div>
         <div class="small">Monthly payment ${money(d.monthlyPayment)}: about ${money(Math.min(interest, d.monthlyPayment))} interest + ${money(Math.max(d.monthlyPayment - interest, 0))} principal</div>
-        <div class="mt-3 d-flex gap-1"><button class="btn btn-sm btn-success" data-action="pay" data-id="${d.id}">Record payment</button>
-          <button class="btn btn-sm btn-outline-secondary" data-action="edit" data-id="${d.id}" aria-label="Edit"><i class="bi bi-pencil"></i></button>
-          <button class="btn btn-sm btn-outline-danger" data-action="delete" data-id="${d.id}" aria-label="Delete"><i class="bi bi-trash"></i></button></div>
+        <div class="mt-3 d-flex align-items-center gap-1"><button class="btn btn-sm btn-success" data-action="pay" data-id="${d.id}">Record payment</button>
+          <button class="hf-icon-btn hf-icon-btn-secondary" data-action="edit" data-id="${d.id}" aria-label="Edit"><i class="bi bi-pencil-fill"></i></button>
+          <button class="hf-icon-btn hf-icon-btn-danger" data-action="delete" data-id="${d.id}" aria-label="Delete"><i class="bi bi-trash-fill"></i></button></div>
       </div></div></div>`;
     }).join('') : `<div class="col-12">${emptyState('No debts tracked.')}</div>`}</div>`;
 

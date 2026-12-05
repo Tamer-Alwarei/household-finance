@@ -6,12 +6,15 @@ import { confirmDialog } from '../components/confirmationDialog.js';
 import { downloadFile, pageHeader } from '../components/ui.js';
 import { escapeHtml } from '../utils/format.js';
 import { generateId } from '../utils/idGenerator.js';
+import { deleteVersion, getVersionData, listVersions, saveVersion } from '../data/versionManager.js';
 
 const fmtTime = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'never');
+const RESTORE_SAFETY_LABEL = 'Before restoring another version';
 
 export function renderSettings(container: HTMLElement): void {
   const { data } = dataManager;
   const used = (id: string) => data.transactions.some((t) => t.categoryId === id) || data.recurringBills.some((b) => b.categoryId === id);
+  const versions = listVersions();
 
   container.innerHTML = `
     ${pageHeader('Settings')}
@@ -42,13 +45,23 @@ export function renderSettings(container: HTMLElement): void {
       </div></div></div>
 
       <div class="col-12"><div class="card"><div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h5 mb-0">Versions</h2><button class="btn btn-primary btn-sm" data-action="ver-save"><i class="bi bi-camera me-1"></i>Save version</button></div>
+        <p class="small text-body-secondary">Checkpoints of your data, kept in this browser. Restoring one replaces the current data; a safety checkpoint of what you had is saved first. One automatic snapshot is also kept per day.</p>
+        ${versions.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Saved</th><th>Label</th><th></th></tr></thead>
+        <tbody>${versions.map((v) => `<tr><td class="text-nowrap">${fmtTime(v.timestamp)}</td><td>${escapeHtml(v.label)}${v.auto ? ' <span class="badge text-bg-secondary">auto</span>' : ''}</td>
+          <td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-primary" data-action="ver-restore" data-id="${v.id}">Restore</button>
+          <button class="hf-icon-btn hf-icon-btn-danger" data-action="ver-delete" data-id="${v.id}" aria-label="Delete version"><i class="bi bi-trash-fill"></i></button></td></tr>`).join('')}</tbody></table></div>`
+          : '<p class="small text-body-secondary mb-0">No saved versions yet.</p>'}
+      </div></div></div>
+
+      <div class="col-12"><div class="card"><div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h5 mb-0">Categories</h2><button class="btn btn-primary btn-sm" data-action="cat-add"><i class="bi bi-plus-lg me-1"></i>Add</button></div>
         <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Name</th><th class="d-none d-md-table-cell">Kind</th><th class="text-end">Monthly budget</th><th></th></tr></thead>
         <tbody>${data.categories.map((c) => `<tr class="${c.archived ? 'text-body-secondary' : ''}"><td><i class="bi bi-${c.icon} me-1"></i>${escapeHtml(c.name)}${c.archived ? ' (archived)' : ''}</td>
           <td class="d-none d-md-table-cell">${c.kind ?? 'expense'}</td><td class="text-end">${c.monthlyBudget}</td>
-          <td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-secondary" data-action="cat-edit" data-id="${c.id}" aria-label="Edit"><i class="bi bi-pencil"></i></button>
-          <button class="btn btn-sm btn-outline-secondary" data-action="cat-archive" data-id="${c.id}" aria-label="${c.archived ? 'Restore' : 'Archive'}"><i class="bi bi-archive"></i></button>
-          ${used(c.id) ? '' : `<button class="btn btn-sm btn-outline-danger" data-action="cat-delete" data-id="${c.id}" aria-label="Delete"><i class="bi bi-trash"></i></button>`}</td></tr>`).join('')}</tbody></table></div>
+          <td class="text-end text-nowrap"><button class="hf-icon-btn hf-icon-btn-secondary" data-action="cat-edit" data-id="${c.id}" aria-label="Edit"><i class="bi bi-pencil-fill"></i></button>
+          <button class="hf-icon-btn hf-icon-btn-secondary" data-action="cat-archive" data-id="${c.id}" aria-label="${c.archived ? 'Restore' : 'Archive'}"><i class="bi bi-archive-fill"></i></button>
+          ${used(c.id) ? '' : `<button class="hf-icon-btn hf-icon-btn-danger" data-action="cat-delete" data-id="${c.id}" aria-label="Delete"><i class="bi bi-trash-fill"></i></button>`}</td></tr>`).join('')}</tbody></table></div>
         <p class="small text-body-secondary mt-2 mb-0">Categories with history can only be archived, never deleted.</p>
       </div></div></div>
     </div>`;
@@ -104,8 +117,35 @@ export function renderSettings(container: HTMLElement): void {
       case 'cat-delete':
         if (cat && (await confirmDialog(`Delete category "${cat.name}"?`))) dataManager.update((d) => (d.categories = d.categories.filter((c) => c.id !== cat.id)));
         break;
+      case 'ver-save': openVersionForm(container); break;
+      case 'ver-restore': {
+        const v = versions.find((x) => x.id === btn.dataset.id);
+        if (v && (await confirmDialog(`Restore the version from ${fmtTime(v.timestamp)} ("${v.label}")? Your current data will first be saved as its own version, "${RESTORE_SAFETY_LABEL}".`, 'Restore'))) {
+          saveVersion(dataManager.data, RESTORE_SAFETY_LABEL);
+          const restored = getVersionData(v.id);
+          if (restored) dataManager.replaceAll(restored);
+        }
+        break;
+      }
+      case 'ver-delete':
+        if (btn.dataset.id && (await confirmDialog('Delete this saved version? This cannot be undone.'))) {
+          deleteVersion(btn.dataset.id);
+          renderSettings(container);
+        }
+        break;
     }
   };
+}
+
+function openVersionForm(container: HTMLElement): void {
+  openForm({
+    title: 'Save version',
+    fields: [{ name: 'label', label: 'Label (optional)', type: 'text', col: 'col-12', help: 'e.g. "Before December budget changes"' }],
+    onSave: (v) => {
+      saveVersion(dataManager.data, v.label);
+      renderSettings(container);
+    },
+  });
 }
 
 function openCategoryForm(cat?: Category): void {

@@ -39,8 +39,8 @@ function renderList(container: HTMLElement, kind: Kind): void {
       <div class="mt-3 d-flex flex-wrap gap-1">
         <button class="btn btn-sm btn-success" data-action="contribute" data-id="${i.id}">Contribute / withdraw</button>
         <button class="btn btn-sm btn-outline-secondary" data-action="transfer" data-id="${i.id}">Transfer</button>
-        <button class="btn btn-sm btn-outline-secondary" data-action="edit" data-id="${i.id}" aria-label="Edit"><i class="bi bi-pencil"></i></button>
-        <button class="btn btn-sm btn-outline-danger" data-action="delete" data-id="${i.id}" aria-label="Delete"><i class="bi bi-trash"></i></button>
+        <button class="hf-icon-btn hf-icon-btn-secondary" data-action="edit" data-id="${i.id}" aria-label="Edit"><i class="bi bi-pencil-fill"></i></button>
+        <button class="hf-icon-btn hf-icon-btn-danger" data-action="delete" data-id="${i.id}" aria-label="Delete"><i class="bi bi-trash-fill"></i></button>
       </div></div></div></div>`;
   };
 
