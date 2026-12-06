@@ -191,12 +191,13 @@ header.navbar.bg-dark {
   color: #fff; font-weight: 600; box-shadow: 0 .2rem .5rem rgba(var(--bs-primary-rgb), .45);
 }
 
-.hf-dp-footer { margin-top: .6rem; text-align: center; }
-.hf-dp-today-btn {
+.hf-dp-footer { margin-top: .6rem; text-align: center; display: flex; gap: .4rem; justify-content: center; }
+.hf-dp-today-btn, .hf-dp-clear-btn {
   border: 0; background: var(--bs-secondary-bg); padding: .25rem .9rem; border-radius: 999px;
   font-size: .78rem; transition: background .15s ease;
 }
 .hf-dp-today-btn:hover { background: var(--bs-primary-bg-subtle); }
+.hf-dp-clear-btn:hover { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
 
 .hf-dp-month-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
 .hf-dp-month {
@@ -247,6 +248,10 @@ header.navbar.bg-dark {
 .hf-pill-negative { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
 .hf-pill-warning { background: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); }
 .hf-pill-neutral { background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); }
+
+/* Small colored dot used next to a category name, e.g. in the Recurring Bills table. */
+.hf-category { display: inline-flex; align-items: center; gap: .4rem; }
+.hf-dot { display: inline-block; flex: 0 0 auto; width: .6rem; height: .6rem; border-radius: 50%; }
 
 /* Borderless icon-only buttons for row actions (edit/view/delete/...) in tables and card lists.
    Deliberately not based on .btn: Bootstrap's base .btn adds its own border/padding that we don't

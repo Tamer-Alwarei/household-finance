@@ -121,7 +121,47 @@ automatically the sum of that category's base budget across all 12 months of the
 - The "Month by month" table and "Annual category budget vs actual" table let you see where the
   year is trending versus plan without re-entering anything.
 
-## 7. Everything else
+## 7. Examples: handling irregular or variable bills
+
+The patterns above cover bills with a fixed schedule and a fixed amount. Here's how to handle a few
+real-world cases that don't fit that mold, without needing any extra features.
+
+### A bill that comes most months, but sometimes twice (e.g. fuel/"benzin")
+
+1. **Recurring Bills page**: add one entry for it with:
+   - Frequency: **Monthly**
+   - Amount: whatever the "normal" month's fill-up costs
+   - This gives you a reminder/due date each month on the Payment Calendar and in Forecasts —
+     close enough, since it's not driving your actual budget numbers anyway.
+2. **On months with a 2nd fill-up**: don't touch the Recurring Bill. Just go to **Transactions**
+   and add one more plain Expense entry (same category, that month's date, that top-up's amount).
+   It's completely independent of the recurring schedule — no conflict, no double-counting.
+3. **Budget side** (Settings → Categories, or Monthly Budget page): set the category's **Monthly
+   budget** to your realistic *average* monthly spend (e.g. if you expect roughly 14 fill-ups/year,
+   that's `14 × price ÷ 12`, not just one fill-up's price). This is what actually drives your
+   Monthly/Annual Budget plan vs. actual — the Recurring Bill entry itself doesn't affect it.
+
+### A bill that comes a few times a year, on no fixed schedule (e.g. a bridge toll, ~5x/year)
+
+1. **Category**: use an existing one (e.g. Transportation) or add a new one — no Recurring Bill
+   entry needed here, since there's no real "frequency" to attach to it.
+2. **Budget side**: estimate `expected count/year × typical price` and set that category's
+   **Monthly budget** to the total divided by 12, so the Annual Budget page already reflects the
+   full year's worth without you touching it directly. If you roughly know which months it tends
+   to land in, use per-month overrides on the Monthly Budget page instead of spreading it evenly.
+3. **Each time it actually happens**: add it as a plain **Transaction** (Expense, right category,
+   that day's date and amount) — nothing to set up in advance.
+
+### A bill that only one of you pays/owes (not split)
+
+1. On the **Transactions** page (or **Recurring Bills** for a scheduled one), set **Responsibility**
+   / **Sharing** to **Individual**, then pick which person owns the whole amount.
+2. This keeps it out of the other person's settlement balance entirely — it won't show as
+   something they owe, and on the Recurring Bills table it's labelled plainly as
+   `Individual — <name> only` under "Each person's share" so it's easy to tell apart from a genuine
+   (rare) 0% split.
+
+## 8. Everything else
 
 Once the above is set up, the rest follows the same pattern — set a target once, then let actual
 transactions reconcile against it:
@@ -134,7 +174,7 @@ transactions reconcile against it:
 - **Forecasts**: a 12-month projection based on your current budgets and recurring bills.
 - **Reports**: summaries across any period.
 
-## 8. Don't forget
+## 9. Don't forget
 
 Save a version (Settings → Versions) once your initial setup feels right, and get into the habit
 of a JSON backup export every so often — see

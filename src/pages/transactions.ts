@@ -51,6 +51,7 @@ function tableRowsHtml(): string {
   const money = (n: number) => formatMoney(n, data.settings.currency);
   const catName = (id: string) => data.categories.find((c) => c.id === id)?.name ?? id;
   const personName = (id: string) => data.people.find((p) => p.id === id)?.name ?? id;
+  const recurringName = (id: string) => data.recurringBills.find((b) => b.id === id)?.name ?? '';
   const rows = visibleTransactions();
   if (!rows.length) {
     return `<tr><td colspan="9" class="text-center text-body-secondary py-5">
@@ -61,7 +62,7 @@ function tableRowsHtml(): string {
     <tr>
       <td><input class="form-check-input row-select" type="checkbox" data-id="${t.id}" aria-label="Select" ${state.selected.has(t.id) ? 'checked' : ''}></td>
       <td class="text-nowrap">${t.date}</td>
-      <td>${escapeHtml(t.title)}<div class="d-md-none small text-body-secondary">${escapeHtml(catName(t.categoryId))}</div></td>
+      <td>${escapeHtml(t.title)}${t.recurringBillId ? ` <i class="bi bi-arrow-repeat text-body-secondary" title="From recurring bill: ${escapeHtml(recurringName(t.recurringBillId))}"></i>` : ''}<div class="d-md-none small text-body-secondary">${escapeHtml(catName(t.categoryId))}</div></td>
       <td class="d-none d-md-table-cell">${escapeHtml(catName(t.categoryId))}</td>
       <td class="d-none d-lg-table-cell">${escapeHtml(cap(t.type))}</td>
       <td class="d-none d-lg-table-cell">${personBadge(personName(t.paidBy), t.paidBy)}</td>

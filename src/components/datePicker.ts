@@ -36,7 +36,7 @@ function field(kind: PickerKind, opts: PickerOptions): string {
   const ariaLabel = opts.ariaLabel ?? (kind === 'month' ? 'Month' : 'Date');
   const sizeCls = opts.small ? ' form-control-sm' : '';
   const style = width ? ` style="width:${width}"` : '';
-  return `<div class="hf-datepicker" data-hf-picker data-hf-kind="${kind}"${style}>
+  return `<div class="hf-datepicker" data-hf-picker data-hf-kind="${kind}" data-hf-required="${!!opts.required}"${style}>
     <input type="hidden" name="${escapeHtml(name)}" id="${escapeHtml(id)}" value="${escapeHtml(value)}">
     <button type="button" class="form-control hf-dp-toggle${sizeCls} d-flex align-items-center justify-content-between gap-2" data-hf-toggle aria-haspopup="true" aria-expanded="false" aria-label="${escapeHtml(ariaLabel)}">
       <span data-hf-label>${escapeHtml(formatDisplay(kind, value))}</span>
@@ -49,7 +49,7 @@ function field(kind: PickerKind, opts: PickerOptions): string {
 export const dateField = (opts: PickerOptions): string => field('date', opts);
 export const monthField = (opts: PickerOptions): string => field('month', opts);
 
-function renderDayPanel(cursorMonth: string, selected: string): string {
+function renderDayPanel(cursorMonth: string, selected: string, clearable: boolean): string {
   const { y, m } = parseDate(`${cursorMonth}-01`);
   const firstWeekday = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // Monday first
   const total = daysInMonth(y, m);
@@ -71,10 +71,13 @@ function renderDayPanel(cursorMonth: string, selected: string): string {
     </div>
     <div class="hf-dp-weekdays">${WEEKDAYS.map((w) => `<span>${w}</span>`).join('')}</div>
     <div class="hf-dp-grid">${cells.join('')}</div>
-    <div class="hf-dp-footer"><button type="button" class="hf-dp-today-btn" data-hf-today>Today</button></div>`;
+    <div class="hf-dp-footer">
+      <button type="button" class="hf-dp-today-btn" data-hf-today>Today</button>
+      ${clearable ? '<button type="button" class="hf-dp-clear-btn" data-hf-clear>Clear</button>' : ''}
+    </div>`;
 }
 
-function renderMonthPanel(cursorMonth: string, selected: string): string {
+function renderMonthPanel(cursorMonth: string, selected: string, clearable: boolean): string {
   const year = Number(cursorMonth.slice(0, 4));
   const thisMonth = todayStr().slice(0, 7);
   const cells = MONTHS_SHORT.map((label, idx) => {
@@ -90,7 +93,8 @@ function renderMonthPanel(cursorMonth: string, selected: string): string {
       <span class="hf-dp-title">${year}</span>
       <button type="button" class="hf-dp-nav" data-hf-nav="12" aria-label="Next year"><i class="bi bi-chevron-right"></i></button>
     </div>
-    <div class="hf-dp-month-grid">${cells}</div>`;
+    <div class="hf-dp-month-grid">${cells}</div>
+    ${clearable ? '<div class="hf-dp-footer"><button type="button" class="hf-dp-clear-btn" data-hf-clear>Clear</button></div>' : ''}`;
 }
 
 function setupPicker(el: HTMLElement): void {
@@ -98,6 +102,7 @@ function setupPicker(el: HTMLElement): void {
   el.dataset.hfBound = '1';
 
   const kind = el.dataset.hfKind as PickerKind;
+  const clearable = el.dataset.hfRequired !== 'true';
   const hidden = el.querySelector<HTMLInputElement>('input[type=hidden]')!;
   const toggleBtn = el.querySelector<HTMLButtonElement>('[data-hf-toggle]')!;
   const label = el.querySelector<HTMLElement>('[data-hf-label]')!;
@@ -105,7 +110,7 @@ function setupPicker(el: HTMLElement): void {
   let cursorMonth = (hidden.value || todayStr()).slice(0, 7);
 
   const render = () => {
-    panel.innerHTML = kind === 'date' ? renderDayPanel(cursorMonth, hidden.value) : renderMonthPanel(cursorMonth, hidden.value);
+    panel.innerHTML = kind === 'date' ? renderDayPanel(cursorMonth, hidden.value, clearable) : renderMonthPanel(cursorMonth, hidden.value, clearable);
   };
   const close = () => {
     panel.hidden = true;
@@ -168,6 +173,7 @@ function setupPicker(el: HTMLElement): void {
       commit(kind === 'date' ? todayStr() : todayStr().slice(0, 7));
       return;
     }
+    if (target.closest('[data-hf-clear]')) { commit(''); return; }
     const day = target.closest<HTMLElement>('[data-day]');
     if (day) { commit(day.dataset.day!); return; }
     const month = target.closest<HTMLElement>('[data-month]');

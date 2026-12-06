@@ -1,0 +1,84 @@
+# Feature requests (not yet implemented)
+
+A running list of ideas/requests raised in conversation that are **deliberately not implemented
+yet**. Nothing here should be built until it's explicitly picked up for a specific version — this
+file is just so nothing gets lost in between.
+
+## Open requests
+
+### 1. "Every 2 months" (bimonthly) frequency for Recurring Bills
+
+- **Raised**: discussing how to track a fuel ("benzin") bill that's usually monthly but sometimes
+  comes twice in a 3-month window, after already covering an irregular ~5x/year bridge-toll bill.
+- **Current state**: [Frequency](./../src/models/types.ts) only supports `weekly | biweekly |
+  monthly | quarterly | semiannual | annual` — there is no every-2-months step. Confirmed in
+  [recurringService.ts](./../src/services/recurringService.ts) (`FREQUENCIES` list and
+  `monthStep` map).
+- **Why deferred**: Recurring Bills only drive the Payment Calendar and Forecasts, not the actual
+  Monthly/Annual Budget numbers (those come from the category's Monthly budget field) — so
+  approximating with the existing **Monthly** frequency plus occasional standalone Transactions
+  works fine without any code change. Low urgency; real data is already entered in the app, so no
+  schema/code changes should happen outside a planned version bump.
+- **If/when implemented**: add `'bimonthly'` to the `Frequency` union in
+  [types.ts](./../src/models/types.ts), add `{ value: 'bimonthly', label: 'Every two months',
+  perYear: 6 }` to `FREQUENCIES` and `bimonthly: 2` to `monthStep` in
+  [recurringService.ts](./../src/services/recurringService.ts), and add the option to the
+  Recurring Bills form in [recurringBills.ts](./../src/pages/recurringBills.ts). Add a case to
+  [recurringTests.js](./../tests/recurringTests.js) alongside the other frequency cases.
+
+### 5. Multiple categories per Recurring Bill, with a "main" category
+
+- **Raised**: wanting to assign two or more categories to one recurring bill (e.g. a bill that's
+  part Housing, part Insurance), with one marked as the main category.
+- **Current state**: both `RecurringBill` and `Transaction` in
+  [types.ts](./../src/models/types.ts) have a single `categoryId: string` field — there's no
+  multi-category or tagging concept anywhere in the data model today.
+- **Why deferred**: this is a genuine data-model change (not a display tweak like the other
+  items), since every place that reads `categoryId` — budget totals in
+  [monthlyBudget.ts](./../src/pages/monthlyBudget.ts)/[annualBudget.ts](./../src/pages/annualBudget.ts),
+  the new category filter/dot in [recurringBills.ts](./../src/pages/recurringBills.ts), category
+  filtering in [transactions.ts](./../src/pages/transactions.ts), Reports, Forecasts — assumes
+  exactly one category per bill/transaction. Needs careful design (e.g. does a secondary category
+  count toward that category's budget too, or is it just a label?) before touching the schema.
+- **Current workaround (no code change)**: use whichever category matters most for budgeting as
+  the single category (effectively the "main" one); if the split is large/predictable, create
+  separate Recurring Bills per category instead, each with its own share of the amount.
+- **If/when implemented**: likely add `categoryId: string` (kept as the main/primary category, so
+  existing budget math keeps working unchanged) plus an optional `extraCategoryIds?: string[]` for
+  secondary/tag-only categories that don't count toward any budget total — avoids a breaking
+  change to every page that currently reads `categoryId`. Surface as a multi-select in the
+  Recurring Bills form ([recurringBills.ts](./../src/pages/recurringBills.ts)), with the main
+  category kept as a required single-select and the extras as an optional add-on list.
+
+## Implemented
+
+### 2. Recurring Bills page: filtering, per-category colors, column show/hide, more overview — done
+
+- Filter bar added above the table: search by name, category, frequency, active/inactive, paid-by.
+- Category color: a deterministic color dot is shown next to the category name under each bill's
+  title, via the new `categoryColor()`/`categoryBadge()` helpers in
+  [ui.ts](./../src/components/ui.ts) (same hashing approach already used for per-person avatar
+  colors — no new field needed on `Category`, so no data-shape change at all).
+  Not done: due-date-range and amount-range filters, and a left-border row accent — left out to
+  keep the filter bar usable; can be added later if wanted.
+- Column show/hide: a "Columns" dropdown (checkboxes, stays open while toggling) lets you hide/show
+  Frequency, Amount, Monthly eq., Annual, Next due, and Each person's share — independent of the
+  existing screen-size-based hiding. Choice lives in in-memory page state (same pattern as the
+  Transactions page filters), so it resets on page reload rather than persisting via
+  `localStorage` — can be added later if that's wanted.
+- More overview: stat row now also shows **Overdue** and **Due in 30 days** counts, alongside the
+  existing Active bills / Expected annual cost / Monthly equivalent cards.
+- All in [recurringBills.ts](./../src/pages/recurringBills.ts). Verified via `npm test` (existing
+  suite, 67/67 passing) plus manual smoke checks of filtering, column toggling, and the color dot.
+
+### 3. Transactions table: indicate when a row came from a recurring bill — done
+
+- Added a small repeat icon (`bi-arrow-repeat`) next to the transaction title whenever
+  `t.recurringBillId` is set, with a native tooltip naming the bill. In
+  [transactions.ts](./../src/pages/transactions.ts).
+
+### 4. Recurring Bills "Each person's share" column: label individual-owner bills — done
+
+- `shareText()` in [recurringBills.ts](./../src/pages/recurringBills.ts) now renders
+  `"Individual — <name> only"` as a pill when `sharing.method === 'individual'`, instead of listing
+  both people's amounts with one at 0.

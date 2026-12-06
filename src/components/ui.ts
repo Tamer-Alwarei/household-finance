@@ -55,3 +55,17 @@ export function personBadge(name: string, id = name): string {
   const initials = name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '?';
   return `<span class="hf-person"><span class="hf-avatar" style="background:${personColor(id)}">${escapeHtml(initials)}</span>${escapeHtml(name)}</span>`;
 }
+
+// Separate palette from AVATAR_COLORS so category dots never look like a person color by coincidence.
+const CATEGORY_COLORS = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#be185d', '#65a30d', '#ea580c', '#4338ca'];
+
+// Deterministic color per category id, so the same category always gets the same dot without
+// needing a manually-picked color stored on the category itself.
+export function categoryColor(id: string): string {
+  return CATEGORY_COLORS[hashString(id) % CATEGORY_COLORS.length];
+}
+
+// Small colored dot + name, used anywhere a category needs an at-a-glance color (tables, filters).
+export function categoryBadge(name: string, id: string): string {
+  return `<span class="hf-category"><span class="hf-dot" style="background:${categoryColor(id)}"></span>${escapeHtml(name)}</span>`;
+}
