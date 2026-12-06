@@ -50,6 +50,33 @@ file is just so nothing gets lost in between.
   Recurring Bills form ([recurringBills.ts](./../src/pages/recurringBills.ts)), with the main
   category kept as a required single-select and the extras as an optional add-on list.
 
+### 6. "Privacy mode" — quick toggle to hide sensitive numbers on screen
+
+- **Raised**: wanting a way to hide certain numbers (so someone glancing at the screen can't see
+  them), without hiding bills/budget figures.
+- **Scope confirmed with user**:
+  - **Hidden when on**: Income transaction amounts, Account balances & contributions, Dashboard
+    summary totals (net worth / overall totals).
+  - **Stays visible**: everything else — Recurring Bills, Monthly/Annual Budget plan vs. actual,
+    expense Transactions, Settlements, Savings goals, Debts.
+  - **Mask style**: replace the number with dots/asterisks (e.g. `••••••`) rather than blurring —
+    keeps layout stable, fully unreadable at a glance.
+  - **Control**: a quick-access toggle (e.g. an eye icon in the header, so it can be flipped
+    on/off in one click) plus a persisted default in Settings (so it can be left "always on").
+- **Current state**: `AppData.settings` ([types.ts](./../src/models/types.ts)) has no
+  visibility/privacy field today; nothing is masked anywhere.
+- **Why deferred**: cross-cutting — touches the header/nav, Dashboard, Accounts, and Transactions
+  (income rows) at minimum, plus a new persisted setting and a shared "masked amount" UI helper.
+  Bigger than a single-page tweak, so holding for a planned version per the usual workflow.
+- **If/when implemented**: add `settings.privacyMode?: boolean` (persisted default) plus simple
+  in-memory session override for the quick toggle; add a `maskAmount()`/`privacyAmount()` helper
+  (likely in [ui.ts](./../src/components/ui.ts), parallel to `personColor`/`categoryColor`) that
+  renders `••••••` instead of a formatted amount when privacy mode is on; apply it to account
+  balances/contributions (accounts page), income-kind transaction amounts
+  ([transactions.ts](./../src/pages/transactions.ts)), and Dashboard summary totals; add the
+  header eye-icon toggle (likely in [app.ts](./../src/app.ts) nav) and a matching switch in
+  [settings.ts](./../src/pages/settings.ts) for the persisted default.
+
 ## Implemented
 
 ### 2. Recurring Bills page: filtering, per-category colors, column show/hide, more overview — done
