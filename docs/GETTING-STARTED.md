@@ -39,6 +39,9 @@ For each transaction you set:
 - **Type**: Expense, Income, Savings, or Transfer.
 - **Category**, **date**, **amount**.
 - **Paid by / recipient**: which of the two people actually paid (or received, for income).
+- **Account** (optional): which bank account the money moved through — pick this when a bill was
+  paid out of a shared account, or (for a Transfer) which account you're moving money into. See
+  section 4 below for how this works with shared accounts.
 - **Responsibility** (expenses only — who owes the money, which can differ from who paid it):
   - *Equal*: split using each person's default share % (from Settings).
   - *Custom percentages* or *Fixed amounts*: one-off split just for this transaction.
@@ -50,7 +53,34 @@ Recurring charges (rent, subscriptions, annual insurance, etc.) don't need to be
 month — set them up once on the **Recurring Bills** page instead, with a frequency and price
 history; they then show up on the **Payment Calendar** to be marked paid as they come due.
 
-## 4. Setting your monthly budget
+## 4. Shared and private bank accounts (Accounts page)
+
+If you transfer money into one or more shared bank accounts and pay bills out of them, use the
+**Accounts** page to track that without messing up the budget split or double-counting anything.
+
+1. **Add an account**: give it a name (e.g. "Household account", "Vacation savings"), pick
+   **Shared** (both of you pay into it) or **Private** (belongs to one person), and optionally an
+   icon. Add as many as you like — e.g. one shared account for bills, another shared account for a
+   vacation fund, plus each person's own private account.
+2. **Record what each of you transfers in**: on an account's card, click **Record transfer in**
+   whenever one of you moves money into that account. This is tracked as a `Transfer` transaction
+   and shown under "Contributions" on the account card, so you can always see how much each person
+   has put into it (handy for the vacation-fund case — "how much has each of us saved so far?").
+3. **Pay bills from a shared account as usual**: on the **Transactions** page, add the expense like
+   any other and just pick the shared account under the new **Account** field. The category's
+   **Responsibility** rule (e.g. Equal 50/50) still determines what each of you owes for that bill
+   — that part doesn't change based on which account paid it.
+4. **No double-counting**: because the bill was paid "by the account" rather than directly out of
+   one person's pocket, it is **not** added a second time to that person's "amount paid" total on
+   Settlements. What counts as a person's contribution is what they *transferred into* the account,
+   not the bills the account happens to pay — so if you transfer unevenly (e.g. one of you puts in
+   more than 50%), that shows up correctly as a settlement balance.
+5. **Account overview**: each account card shows its current balance (transferred/received in,
+   minus paid out), total transferred in, total paid out, and — for shared accounts — a
+   contributions breakdown per person. Archive an account you're no longer using (keeps its history
+   but hides it from new-transaction pickers) or delete one that has no transactions linked to it.
+
+## 5. Setting your monthly budget
 
 Go to the **Monthly Budget** page. It already reflects whatever you set in Settings → Categories
 (the "Monthly budget" field is the default used every month), so if you did step 2 there's nothing
@@ -74,7 +104,7 @@ To adjust things:
   categories one by one.
 - Use the **month picker** at the top to look at a different month at any time.
 
-## 5. Setting your annual budget
+## 6. Setting your annual budget
 
 Go to the **Annual Budget** page. Important: **you don't set the annual budget separately** — it's
 automatically the sum of that category's base budget across all 12 months of the selected year
@@ -83,7 +113,7 @@ automatically the sum of that category's base budget across all 12 months of the
 - If every month uses the same default (no per-month overrides), the annual planned amount is
   simply `12 × monthly budget` for each category — nothing further to do once Settings/Monthly
   Budget are set.
-- If some months have per-month overrides (step 4), those feed into the annual total for the
+- If some months have per-month overrides (section 5), those feed into the annual total for the
   months they apply to — e.g. a higher December budget for holidays will show up in that month's
   row and in the annual total, without inflating every other month.
 - Use the **year arrows** at the top to move between years, and compare the current year against
@@ -91,7 +121,7 @@ automatically the sum of that category's base budget across all 12 months of the
 - The "Month by month" table and "Annual category budget vs actual" table let you see where the
   year is trending versus plan without re-entering anything.
 
-## 6. Everything else
+## 7. Everything else
 
 Once the above is set up, the rest follows the same pattern — set a target once, then let actual
 transactions reconcile against it:
@@ -104,7 +134,7 @@ transactions reconcile against it:
 - **Forecasts**: a 12-month projection based on your current budgets and recurring bills.
 - **Reports**: summaries across any period.
 
-## 7. Don't forget
+## 8. Don't forget
 
 Save a version (Settings → Versions) once your initial setup feels right, and get into the habit
 of a JSON backup export every so often — see

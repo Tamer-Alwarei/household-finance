@@ -1,7 +1,7 @@
 import type { AppData } from '../models/types.js';
 import { createDefaultData } from './defaults.js';
 
-export const CURRENT_VERSION = 2;
+export const CURRENT_VERSION = 3;
 
 // Fills in collections/fields added in later versions so old saved data keeps working.
 export function migrate(raw: Partial<AppData>): AppData {
@@ -9,6 +9,8 @@ export function migrate(raw: Partial<AppData>): AppData {
   const data = { ...base, ...raw, settings: { ...base.settings, ...(raw.settings ?? {}) } } as AppData;
   // v1 data had no category kind; infer it from the starter ids.
   data.categories.forEach((c) => { c.kind ??= c.id === 'salary' ? 'income' : c.id === 'savings' ? 'savings' : 'expense'; c.rollover ??= 'reset'; });
+  // v3 added shared/private bank accounts; older data simply has none yet.
+  data.accounts ??= [];
   data.version = CURRENT_VERSION;
   return data;
 }

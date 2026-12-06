@@ -1,5 +1,5 @@
 import type { AppData } from '../models/types.js';
-import { allocate } from './calculationService.js';
+import { allocate, paidTotals } from './calculationService.js';
 import { roundMoney } from '../utils/format.js';
 
 export interface Balance {
@@ -15,13 +15,13 @@ export interface Balance {
 export function balances(data: AppData): Balance[] {
   const rows: Balance[] = data.people.map((p) => ({ personId: p.id, paid: 0, responsible: 0, settledOut: 0, settledIn: 0, net: 0 }));
   const row = (id: string) => rows.find((r) => r.personId === id);
+  const paid = paidTotals(data, () => true);
   for (const t of data.transactions) {
     if (t.type !== 'expense') continue;
     const alloc = allocate(t, data.people);
-    const payer = row(t.paidBy);
-    if (payer) payer.paid += t.amount;
     rows.forEach((r) => (r.responsible += alloc[r.personId] ?? 0));
   }
+  rows.forEach((r) => (r.paid = paid[r.personId] ?? 0));
   for (const s of data.settlements) {
     const from = row(s.from);
     const to = row(s.to);

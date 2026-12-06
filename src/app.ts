@@ -2,6 +2,7 @@ import { dataManager } from './data/dataManager.js';
 import { renderNavigation, type Route } from './components/navigation.js';
 import { renderDashboard } from './pages/dashboard.js';
 import { renderTransactions } from './pages/transactions.js';
+import { renderAccounts } from './pages/accounts.js';
 import { renderRecurringBills } from './pages/recurringBills.js';
 import { renderPaymentCalendar } from './pages/paymentCalendar.js';
 import { renderMonthlyBudget } from './pages/monthlyBudget.js';
@@ -16,6 +17,7 @@ import { renderSettings } from './pages/settings.js';
 const routes: Route[] = [
   { path: 'dashboard', label: 'Dashboard', icon: 'speedometer2', render: renderDashboard },
   { path: 'transactions', label: 'Transactions', icon: 'list-ul', render: renderTransactions },
+  { path: 'accounts', label: 'Accounts', icon: 'bank2', render: renderAccounts },
   { path: 'recurring', label: 'Recurring Bills', icon: 'arrow-repeat', render: renderRecurringBills },
   { path: 'calendar', label: 'Payment Calendar', icon: 'calendar3', render: renderPaymentCalendar },
   { path: 'monthly', label: 'Monthly Budget', icon: 'pie-chart', render: renderMonthlyBudget },

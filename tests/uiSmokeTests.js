@@ -13,6 +13,7 @@ const { dataManager } = await import('../assets/js/data/dataManager.js');
 const pages = {
   dashboard: (await import('../assets/js/pages/dashboard.js')).renderDashboard,
   transactions: (await import('../assets/js/pages/transactions.js')).renderTransactions,
+  accounts: (await import('../assets/js/pages/accounts.js')).renderAccounts,
   recurring: (await import('../assets/js/pages/recurringBills.js')).renderRecurringBills,
   calendar: (await import('../assets/js/pages/paymentCalendar.js')).renderPaymentCalendar,
   monthly: (await import('../assets/js/pages/monthlyBudget.js')).renderMonthlyBudget,

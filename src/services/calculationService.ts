@@ -1,4 +1,5 @@
 import type { AppData, Person, Transaction } from '../models/types.js';
+import { isSharedAccount } from './accountService.js';
 import { roundMoney } from '../utils/format.js';
 
 export interface PersonRow {
@@ -54,19 +55,33 @@ export function monthSummary(data: AppData, month: string): MonthSummary {
   };
 }
 
+// What each person has "paid" toward shared expenses, counting:
+// - expenses they paid directly (not through a shared account), in full, and
+// - transfers they made into a shared account, since that money funds the bills paid from it instead.
+// An expense paid *from* a shared account is intentionally excluded here: the people who filled that
+// account already get credit for it via their transfers in, so counting it again would double it up.
+export function paidTotals(data: AppData, matches: (t: Transaction) => boolean): Record<string, number> {
+  const totals: Record<string, number> = {};
+  const add = (id: string, amount: number) => (totals[id] = (totals[id] ?? 0) + amount);
+  for (const t of data.transactions) {
+    if (!matches(t)) continue;
+    if (t.type === 'expense' && !isSharedAccount(data, t.accountId)) add(t.paidBy, t.amount);
+    else if (t.type === 'transfer' && isSharedAccount(data, t.accountId)) add(t.paidBy, t.amount);
+  }
+  return totals;
+}
+
 // Paid vs responsible for shared expenses; balance > 0 means the person is owed money.
 export function personBreakdown(data: AppData, month: string): PersonRow[] {
   const rows = data.people.map((person) => ({ person, paid: 0, responsible: 0, balance: 0 }));
+  const paid = paidTotals(data, (t) => inMonth(t, month));
   for (const t of data.transactions) {
     if (t.type !== 'expense' || !inMonth(t, month)) continue;
     const alloc = allocate(t, data.people);
-    for (const r of rows) {
-      if (t.paidBy === r.person.id) r.paid += t.amount;
-      r.responsible += alloc[r.person.id];
-    }
+    for (const r of rows) r.responsible += alloc[r.person.id];
   }
   rows.forEach((r) => {
-    r.paid = roundMoney(r.paid);
+    r.paid = roundMoney(paid[r.person.id] ?? 0);
     r.responsible = roundMoney(r.responsible);
     r.balance = roundMoney(r.paid - r.responsible);
   });

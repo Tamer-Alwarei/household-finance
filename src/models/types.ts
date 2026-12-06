@@ -10,6 +10,17 @@ export interface Person {
   sharePercent: number;
 }
 
+export type AccountType = 'shared' | 'private';
+
+export interface Account {
+  id: string;
+  name: string;
+  type: AccountType;
+  owner?: string; // person id; only meaningful for private accounts
+  icon?: string;
+  archived: boolean;
+}
+
 export interface Category {
   id: string;
   name: string;
@@ -39,6 +50,11 @@ export interface Transaction {
   notes?: string;
   recurringBillId?: string; // link to the bill that produced this actual payment
   dueDate?: string;
+  // Account the money moved through. For expense/income/savings it is the account a bill was paid
+  // from or money landed in (optional: omit for cash/unspecified handling, matching old behaviour).
+  // For transfer it is required and is the destination account `paidBy` sent money into
+  // (used to record each person's contribution to a shared account without it being an expense).
+  accountId?: string;
 }
 
 export interface Settlement {
@@ -114,6 +130,7 @@ export interface AppData {
     warnPercent: number; // budget warning threshold
   };
   people: Person[];
+  accounts: Account[];
   categories: Category[];
   transactions: Transaction[];
   recurringBills: RecurringBill[];

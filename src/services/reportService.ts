@@ -1,5 +1,5 @@
 import type { AppData } from '../models/types.js';
-import { allocate } from './calculationService.js';
+import { allocate, paidTotals } from './calculationService.js';
 import { roundMoney } from '../utils/format.js';
 
 const inRange = (date: string, from: string, to: string) => date >= from && date <= to;
@@ -17,15 +17,13 @@ export function spendingByCategory(data: AppData, from: string, to: string): { n
 
 export function spendingByPerson(data: AppData, from: string, to: string): { name: string; paid: number; responsible: number }[] {
   const rows = data.people.map((p) => ({ id: p.id, name: p.name, paid: 0, responsible: 0 }));
+  const paid = paidTotals(data, (t) => inRange(t.date, from, to));
   for (const t of data.transactions) {
     if (t.type !== 'expense' || !inRange(t.date, from, to)) continue;
     const a = allocate(t, data.people);
-    rows.forEach((r) => {
-      if (r.id === t.paidBy) r.paid += t.amount;
-      r.responsible += a[r.id] ?? 0;
-    });
+    rows.forEach((r) => (r.responsible += a[r.id] ?? 0));
   }
-  return rows.map((r) => ({ name: r.name, paid: roundMoney(r.paid), responsible: roundMoney(r.responsible) }));
+  return rows.map((r) => ({ name: r.name, paid: roundMoney(paid[r.id] ?? 0), responsible: roundMoney(r.responsible) }));
 }
 
 export function sharedVsIndividual(data: AppData, from: string, to: string): { shared: number; individual: number } {

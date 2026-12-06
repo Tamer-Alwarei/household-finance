@@ -1,13 +1,13 @@
 import { dataManager } from '../data/dataManager.js';
-import type { Sharing, SharingMethod, Transaction, TransactionType } from '../models/types.js';
+import type { Account, AppData, Sharing, SharingMethod, Transaction, TransactionType } from '../models/types.js';
 import { validateTransaction } from '../services/validationService.js';
 import { confirmDialog } from '../components/confirmationDialog.js';
 import { dateField, initPickers } from '../components/datePicker.js';
 import { ensureModal, hideModal, showModal } from '../components/modal.js';
 import { personBadge, pill } from '../components/ui.js';
+import { accountName } from '../services/accountService.js';
 import { escapeHtml, formatMoney } from '../utils/format.js';
 import { generateId } from '../utils/idGenerator.js';
-
 type SortKey = 'date' | 'title' | 'category' | 'amount';
 
 // Kept at module level so filters survive re-renders (e.g. after a save).
@@ -23,6 +23,14 @@ const METHODS: { value: SharingMethod; label: string }[] = [
 ];
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// "None" plus every non-archived account (archived ones stay selectable only if already chosen,
+// so existing history keeps showing its account).
+function accountOptions(data: AppData, current: string | undefined): { v: string; l: string }[] {
+  const label = (a: Account) => (a.type === 'shared' ? `${a.name} (shared)` : `${a.name} (${data.people.find((p) => p.id === a.owner)?.name ?? 'private'})`);
+  const accounts = data.accounts.filter((a) => !a.archived || a.id === current);
+  return [{ v: '', l: 'None' }, ...accounts.map((a) => ({ v: a.id, l: label(a) }))];
+}
 
 function visibleTransactions(): Transaction[] {
   const { data } = dataManager;
@@ -45,7 +53,7 @@ function tableRowsHtml(): string {
   const personName = (id: string) => data.people.find((p) => p.id === id)?.name ?? id;
   const rows = visibleTransactions();
   if (!rows.length) {
-    return `<tr><td colspan="8" class="text-center text-body-secondary py-5">
+    return `<tr><td colspan="9" class="text-center text-body-secondary py-5">
       ${data.transactions.length ? 'No transactions match the filters.' : 'No transactions yet. Add one or load demo data on the Dashboard.'}
     </td></tr>`;
   }
@@ -57,6 +65,7 @@ function tableRowsHtml(): string {
       <td class="d-none d-md-table-cell">${escapeHtml(catName(t.categoryId))}</td>
       <td class="d-none d-lg-table-cell">${escapeHtml(cap(t.type))}</td>
       <td class="d-none d-lg-table-cell">${personBadge(personName(t.paidBy), t.paidBy)}</td>
+      <td class="d-none d-xl-table-cell">${escapeHtml(accountName(data, t.accountId) ?? '—')}</td>
       <td class="d-none d-xl-table-cell">${pill(t.status, t.status === 'paid' ? 'positive' : t.status === 'overdue' ? 'negative' : t.status === 'unpaid' ? 'warning' : 'neutral')}</td>
       <td class="text-end text-nowrap">${pill(`${t.type === 'income' ? '+' : ''}${money(t.amount)}`, t.type === 'income' ? 'positive' : 'neutral')}</td>
       <td class="text-end text-nowrap">
@@ -102,7 +111,8 @@ export function renderTransactions(container: HTMLElement): void {
         <thead><tr>
           <th style="width:2rem"><input class="form-check-input" type="checkbox" id="tx-select-all" aria-label="Select all"></th>
           ${sortHeader('date', 'Date')}${sortHeader('title', 'Title')}${sortHeader('category', 'Category', 'd-none d-md-table-cell')}
-          <th class="d-none d-lg-table-cell">Type</th><th class="d-none d-lg-table-cell">Paid by</th><th class="d-none d-xl-table-cell">Status</th>
+          <th class="d-none d-lg-table-cell">Type</th><th class="d-none d-lg-table-cell">Paid by</th>
+          <th class="d-none d-xl-table-cell">Account</th><th class="d-none d-xl-table-cell">Status</th>
           ${sortHeader('amount', 'Amount', 'text-end')}<th></th>
         </tr></thead>
         <tbody id="tx-body">${tableRowsHtml()}</tbody>
@@ -179,9 +189,9 @@ function exportCsv(): void {
   const { data } = dataManager;
   const catName = (id: string) => data.categories.find((c) => c.id === id)?.name ?? id;
   const personName = (id: string) => data.people.find((p) => p.id === id)?.name ?? id;
-  const lines = [['Date', 'Title', 'Type', 'Category', 'Paid by', 'Status', 'Amount', 'Notes'].join(',')];
+  const lines = [['Date', 'Title', 'Type', 'Category', 'Paid by', 'Account', 'Status', 'Amount', 'Notes'].join(',')];
   for (const t of visibleTransactions()) {
-    lines.push([t.date, t.title, t.type, catName(t.categoryId), personName(t.paidBy), t.status, t.amount, t.notes ?? ''].map(csvCell).join(','));
+    lines.push([t.date, t.title, t.type, catName(t.categoryId), personName(t.paidBy), accountName(data, t.accountId) ?? '', t.status, t.amount, t.notes ?? ''].map(csvCell).join(','));
   }
   const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: 'transactions.csv' });
@@ -224,6 +234,7 @@ function openForm(existing?: Transaction): void {
       <div class="col-12 col-sm-6"><label class="form-label" for="f-type">Type</label>${sel('type', TYPES.map((t) => ({ v: t, l: cap(t) })), tx.type)}</div>
       <div class="col-12 col-sm-6"><label class="form-label" for="f-categoryId">Category</label>${sel('categoryId', data.categories.map((c) => ({ v: c.id, l: c.name })), tx.categoryId)}</div>
       <div class="col-12 col-sm-6"><label class="form-label" for="f-paidBy">Paid by / recipient</label>${sel('paidBy', data.people.map((p) => ({ v: p.id, l: p.name })), tx.paidBy)}</div>
+      <div class="col-12 col-sm-6"><label class="form-label" for="f-accountId" id="f-accountId-label">Account</label>${sel('accountId', accountOptions(data, tx.accountId), tx.accountId ?? '')}</div>
       <div class="col-12 col-sm-6"><label class="form-label" for="f-status">Status</label>${sel('status', STATUSES.map((s) => ({ v: s, l: cap(s) })), tx.status)}</div>
       <div class="col-12" id="sharing-section">
         <label class="form-label" for="f-method">Responsibility (who owes the expense)</label>
@@ -266,8 +277,12 @@ function openForm(existing?: Transaction): void {
     return { method, values };
   };
   // Sharing only matters for expenses; other types belong to the recipient/payer alone.
+  // The account field doubles as "which account was this paid from/into" (optional) and, for
+  // transfers, as the required destination account that receives the contribution.
   const syncType = () => {
-    form.querySelector<HTMLElement>('#sharing-section')!.hidden = field<HTMLSelectElement>('type').value !== 'expense';
+    const type = field<HTMLSelectElement>('type').value as TransactionType;
+    form.querySelector<HTMLElement>('#sharing-section')!.hidden = type !== 'expense';
+    form.querySelector<HTMLElement>('#f-accountId-label')!.textContent = type === 'transfer' ? 'Transfer to account' : 'Account (optional)';
   };
 
   renderSharingDetail(tx.sharing.method, tx.sharing.values ?? {});
@@ -288,6 +303,7 @@ function openForm(existing?: Transaction): void {
       categoryId: field<HTMLSelectElement>('categoryId').value,
       status: field<HTMLSelectElement>('status').value as Transaction['status'],
       notes: field<HTMLTextAreaElement>('notes').value.trim() || undefined,
+      accountId: field<HTMLSelectElement>('accountId').value || undefined,
       sharing: type === 'expense' ? readSharing() : { method: 'individual', values: { [paidBy]: 100 } },
     };
     const error = validateTransaction(updated, data.people);

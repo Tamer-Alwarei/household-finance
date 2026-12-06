@@ -84,6 +84,6 @@ test('import validation rejects bad data and migrates old data', () => {
   old.version = 1;
   const ok = validateImport(old);
   assert.deepEqual(ok.recurringBills, []);
-  assert.equal(ok.version, 2);
+  assert.equal(ok.version, 3);
   assert.equal(migrate({ ...old, categories: [{ id: 'salary', name: 's', icon: 'x', monthlyBudget: 0, archived: false }] }).categories[0].kind, 'income');
 });

@@ -12,6 +12,7 @@ export function createDefaultData(): AppData {
       { id: 'person-1', name: 'Person 1', sharePercent: 50 },
       { id: 'person-2', name: 'Person 2', sharePercent: 50 },
     ],
+    accounts: [],
     categories: [
       cat('housing', 'Housing', 'house', 9000),
       cat('electricity', 'Electricity', 'lightning-charge', 1200),
@@ -67,6 +68,20 @@ export function addDemoData(data: AppData): void {
       t(m, 4, 'Emergency fund', 3000, 'savings', 'savings', 'person-1', eq),
     );
   }
+  data.accounts.push(
+    { id: 'demo-acc-household', name: '[Demo] Household account', type: 'shared', archived: false, icon: 'bank2' },
+    { id: 'demo-acc-vacation', name: '[Demo] Vacation fund', type: 'shared', archived: false, icon: 'airplane' },
+    { id: 'demo-acc-p1', name: '[Demo] Person 1 private', type: 'private', owner: 'person-1', archived: false, icon: 'wallet2' },
+  );
+  for (const m of [prev, mk]) {
+    data.transactions.push(
+      { ...t(m, 2, 'Transfer to household account', 5000, 'transfer', 'housing', 'person-1', solo('person-1')), accountId: 'demo-acc-household' },
+      { ...t(m, 2, 'Transfer to household account', 5000, 'transfer', 'housing', 'person-2', solo('person-2')), accountId: 'demo-acc-household' },
+      { ...t(m, 6, 'Internet (paid from household account)', 299, 'expense', 'subscriptions', 'person-1', eq), accountId: 'demo-acc-household' },
+      { ...t(m, 15, 'Vacation savings', 1000, 'transfer', 'savings', 'person-1', solo('person-1')), accountId: 'demo-acc-vacation' },
+      { ...t(m, 15, 'Vacation savings', 800, 'transfer', 'savings', 'person-2', solo('person-2')), accountId: 'demo-acc-vacation' },
+    );
+  }
   data.recurringBills.push(
     { id: 'demo-rb-1', name: '[Demo] Car insurance', categoryId: 'insurance', frequency: 'annual', startDate: `${mk.slice(0, 4)}-01-15`,
       active: true, paidBy: 'person-1', sharing: eq, amountHistory: [{ from: `${Number(mk.slice(0, 4)) - 1}-01-15`, amount: 5400 }, { from: `${mk.slice(0, 4)}-01-15`, amount: 5850 }] },
@@ -102,6 +117,7 @@ export function removeDemoData(data: AppData): void {
   data.sinkingFunds = keep(data.sinkingFunds);
   data.debts = keep(data.debts);
   data.settlements = keep(data.settlements);
+  data.accounts = keep(data.accounts);
   data.demo = false;
 }
 

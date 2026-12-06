@@ -7,6 +7,7 @@ export function validateTransaction(tx: Transaction, people: Person[]): string |
   if (!(tx.amount > 0)) return 'Amount must be greater than 0.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tx.date)) return 'Date is required.';
   if (!tx.categoryId) return 'Category is required.';
+  if (tx.type === 'transfer' && !tx.accountId) return 'Choose which account to transfer into.';
   return validateSharing(tx.sharing, tx.amount, people);
 }
 
