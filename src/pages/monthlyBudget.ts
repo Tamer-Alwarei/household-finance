@@ -7,11 +7,11 @@ import { sharedVsIndividual, spendingByPerson } from '../services/reportService.
 import type { RolloverRule } from '../models/types.js';
 import { openForm } from '../components/formModal.js';
 import { initPickers } from '../components/datePicker.js';
-import { emptyState, monthPicker, pageHeader, personBadge, pill, progressBar } from '../components/ui.js';
+import { emptyState, monthCardRow, pageHeader, personBadge, pill, progressBar, type MonthCardData } from '../components/ui.js';
 import { escapeHtml, formatMoney } from '../utils/format.js';
 import { addMonthKey, monthRange, todayStr } from '../utils/dateUtils.js';
 
-const view = { month: todayStr().slice(0, 7) };
+const view = { month: todayStr().slice(0, 7), cardYear: Number(todayStr().slice(0, 4)) };
 const RULES: { v: RolloverRule; l: string }[] = [
   { v: 'reset', l: 'Reset each month' },
   { v: 'carry-unused', l: 'Carry unused budget forward' },
@@ -34,10 +34,18 @@ export function renderMonthlyBudget(container: HTMLElement): void {
   const stat = (label: string, value: number, cls = '') => `<div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-body-secondary">${label}</div><div class="stat-value ${cls}">${money(value)}</div></div></div></div>`;
   const ruleLabel = (id: string) => RULES.find((r) => r.v === (data.categories.find((c) => c.id === id)?.rollover ?? 'reset'))!.l;
 
+  // Actual expenses per month of the browsed year, shown inside each month card so browsing a
+  // year previews actual spend before committing to a month.
+  const cardData: Record<string, MonthCardData> = {};
+  for (let k = 0; k < 12; k++) {
+    const m = `${view.cardYear}-${String(k + 1).padStart(2, '0')}`;
+    cardData[m] = { value: money(monthSummary(data, m).expenses) };
+  }
+
   container.innerHTML = `
-    ${pageHeader('Monthly Budget', `${monthPicker('mb-month', month)}
-      <button class="btn btn-outline-secondary btn-sm" data-action="copy-prev">Copy previous month</button>
+    ${pageHeader('Monthly Budget', `<button class="btn btn-outline-secondary btn-sm" data-action="copy-prev">Copy previous month</button>
       <button class="btn btn-outline-secondary btn-sm" data-action="copy-other">Copy another month</button>`, 'One combined household budget')}
+    ${monthCardRow(view.cardYear, month, false, cardData)}
     <div class="row g-3 mb-3">
       ${stat('Planned income (average)', plannedIncome)}${stat('Actual income', sum.income, 'text-positive')}
       ${stat('Planned expenses', plannedExpenses)}${stat('Actual expenses', sum.expenses)}
@@ -62,13 +70,13 @@ export function renderMonthlyBudget(container: HTMLElement): void {
     </div>`;
 
   initPickers(container);
-  container.querySelector('#mb-month')!.addEventListener('change', (e) => {
-    const v = (e.target as HTMLInputElement).value;
-    if (v) { view.month = v; renderMonthlyBudget(container); }
-  });
 
   container.onclick = (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
+    const monthBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-month]');
+    const yearNav = (e.target as HTMLElement).closest<HTMLElement>('[data-year-nav]');
+    if (monthBtn) { view.month = monthBtn.dataset.month!; view.cardYear = Number(view.month.slice(0, 4)); renderMonthlyBudget(container); return; }
+    if (yearNav) { view.cardYear += Number(yearNav.dataset.yearNav); renderMonthlyBudget(container); return; }
     if (!btn) return;
     if (btn.dataset.action === 'copy-prev') {
       dataManager.update((d) => copyBudget(d, addMonthKey(month, -1), month));

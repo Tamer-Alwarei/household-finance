@@ -1,14 +1,14 @@
 import { dataManager } from '../data/dataManager.js';
 import type { AppData, Frequency, RecurringBill, SharingMethod } from '../models/types.js';
-import { FREQUENCIES, annualCost, currentAmount, dueItems, monthlyEquivalent } from '../services/recurringService.js';
+import { FREQUENCIES, amountOn, annualCost, currentAmount, dueItems, monthlyEquivalent, occurrences } from '../services/recurringService.js';
 import { allocate } from '../services/calculationService.js';
 import { validateSharing } from '../services/validationService.js';
 import { openForm } from '../components/formModal.js';
 import { confirmDialog } from '../components/confirmationDialog.js';
-import { categoryBadge, emptyState, pageHeader, personOptions } from '../components/ui.js';
+import { categoryBadge, emptyState, monthCardRow, pageHeader, personOptions, type MonthCardData } from '../components/ui.js';
 import { escapeHtml, formatMoney } from '../utils/format.js';
 import { generateId } from '../utils/idGenerator.js';
-import { addDays, todayStr } from '../utils/dateUtils.js';
+import { addDays, monthRange, todayStr } from '../utils/dateUtils.js';
 
 type ColKey = 'frequency' | 'amount' | 'monthlyEq' | 'annual' | 'nextDue' | 'share';
 const COLUMNS: { key: ColKey; label: string; cls?: string; align?: string }[] = [
@@ -20,24 +20,73 @@ const COLUMNS: { key: ColKey; label: string; cls?: string; align?: string }[] = 
   { key: 'share', label: "Each person's share", cls: 'd-none d-xl-table-cell' },
 ];
 
-// Kept at module level so filters/column choices survive re-renders (e.g. after a save).
+// Kept at module level so filters/column choices survive re-renders (e.g. after a save). `month`
+// is empty by default (= no filter, show every bill) since the month-card row is an additional
+// filter alongside the existing ones, not a replacement for "see everything".
 const state = {
   search: '', category: '', frequency: '', status: '' as '' | 'active' | 'inactive', paidBy: '',
+  month: '', cardYear: Number(todayStr().slice(0, 4)),
   columns: { frequency: true, amount: true, monthlyEq: true, annual: true, nextDue: true, share: true } as Record<ColKey, boolean>,
 };
 
 function visibleBills(data: AppData): RecurringBill[] {
   const q = state.search.trim().toLowerCase();
+  const monthMatch = (b: RecurringBill) => {
+    if (!state.month) return true;
+    const { from, to } = monthRange(state.month);
+    return occurrences(b, from, to).length > 0;
+  };
   return data.recurringBills
     .filter((b) => !state.category || b.categoryId === state.category)
     .filter((b) => !state.frequency || b.frequency === state.frequency)
     .filter((b) => !state.status || (state.status === 'active' ? b.active : !b.active))
     .filter((b) => !state.paidBy || b.paidBy === state.paidBy)
-    .filter((b) => !q || b.name.toLowerCase().includes(q));
+    .filter((b) => !q || b.name.toLowerCase().includes(q))
+    .filter(monthMatch);
 }
 
 function statCard(label: string, value: string | number, valueCls = ''): string {
   return `<div class="card h-100"><div class="card-body"><div class="small text-body-secondary">${label}</div><div class="stat-value ${valueCls}">${value}</div></div></div>`;
+}
+
+// Monthly equivalent of each active bill, allocated per person using that bill's own sharing
+// rule (same allocate() used for "Each person's share" in the table) — e.g. a quarterly bill of
+// 300 split equally between 2 people counts as 50/50 toward each person's monthly set-aside.
+function perPersonSetAside(data: AppData): Record<string, number> {
+  const totals: Record<string, number> = {};
+  data.people.forEach((p) => (totals[p.id] = 0));
+  const today = todayStr();
+  data.recurringBills.filter((b) => b.active).forEach((b) => {
+    const alloc = allocate({ id: '', title: '', amount: monthlyEquivalent(b), type: 'expense', categoryId: '', date: today, paidBy: b.paidBy, sharing: b.sharing, status: 'planned' }, data.people);
+    data.people.forEach((p) => (totals[p.id] += alloc[p.id] ?? 0));
+  });
+  return totals;
+}
+
+function setAsideCardHtml(data: AppData): string {
+  const money = (n: number) => formatMoney(n, data.settings.currency);
+  const totals = perPersonSetAside(data);
+  const rows = data.people.map((p) => `<div class="d-flex justify-content-between"><span>${escapeHtml(p.name)}</span><strong>${money(totals[p.id] ?? 0)}</strong></div>`).join('');
+  return `<div class="card h-100"><div class="card-body">
+    <div class="small text-body-secondary">Suggested monthly set-aside (per person, active bills)</div>
+    ${rows}
+  </div></div>`;
+}
+
+// Total due that month across active bills (ignores the search/category/etc. filters below, same
+// as the overview cards above, so it reads as "the household's total" regardless of what's being
+// searched for) — shown inside each month card so browsing a year previews its totals.
+function monthCardData(data: AppData, year: number): Record<string, MonthCardData> {
+  const money = (n: number) => formatMoney(n, data.settings.currency);
+  const active = data.recurringBills.filter((b) => b.active);
+  const out: Record<string, MonthCardData> = {};
+  for (let k = 0; k < 12; k++) {
+    const m = `${year}-${String(k + 1).padStart(2, '0')}`;
+    const { from, to } = monthRange(m);
+    const total = active.reduce((s, b) => s + occurrences(b, from, to).reduce((s2, due) => s2 + amountOn(b, due), 0), 0);
+    out[m] = { value: money(total) };
+  }
+  return out;
 }
 
 function overviewHtml(data: AppData): string {
@@ -55,6 +104,7 @@ function overviewHtml(data: AppData): string {
     <div class="col-6 col-xl-2">${statCard('Due in 30 days', dueSoonCount)}</div>
     <div class="col-6 col-xl-3">${statCard('Expected annual cost', money(annualTotal))}</div>
     <div class="col-6 col-xl-3">${statCard('Monthly equivalent (planning value)', money(annualTotal / 12))}</div>
+    <div class="col-12 col-xl-4">${setAsideCardHtml(data)}</div>
   </div>`;
 }
 
@@ -122,16 +172,17 @@ function tableHtml(data: AppData): string {
   const cols = COLUMNS.filter((c) => state.columns[c.key]);
   const rows = visibleBills(data);
   const body = rows.length
-    ? rows.map((b) => `<tr class="${b.active ? '' : 'text-body-secondary'}">
+    ? rows.map((b, i) => `<tr class="${b.active ? '' : 'text-body-secondary'}">
+        <td class="text-body-secondary">${i + 1}</td>
         <td>${escapeHtml(b.name)}<div class="small">${categoryBadge(catName(b.categoryId), b.categoryId)}${b.active ? '' : ' · inactive'}</div></td>
         ${cols.map((c) => `<td class="${c.cls ?? ''} ${c.align ?? ''}">${cellFor(b, c.key)}</td>`).join('')}
         <td class="text-end text-nowrap">
           <button class="hf-icon-btn hf-icon-btn-secondary" data-action="history" data-id="${b.id}" aria-label="Price history"><i class="bi bi-graph-up"></i></button>
           <button class="hf-icon-btn hf-icon-btn-secondary" data-action="edit" data-id="${b.id}" aria-label="Edit"><i class="bi bi-pencil-fill"></i></button>
           <button class="hf-icon-btn hf-icon-btn-danger" data-action="delete" data-id="${b.id}" aria-label="Delete"><i class="bi bi-trash-fill"></i></button></td></tr>`).join('')
-    : `<tr><td colspan="${cols.length + 2}">${emptyState(data.recurringBills.length ? 'No recurring bills match the filters.' : 'No recurring bills yet.')}</td></tr>`;
-  return `<div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
-    <thead><tr><th>Name</th>${cols.map((c) => `<th class="${c.cls ?? ''} ${c.align ?? ''}">${c.label}</th>`).join('')}<th></th></tr></thead>
+    : `<tr><td colspan="${cols.length + 3}">${emptyState(data.recurringBills.length ? 'No recurring bills match the filters.' : 'No recurring bills yet.')}</td></tr>`;
+  return `<div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th>#</th><th>Name</th>${cols.map((c) => `<th class="${c.cls ?? ''} ${c.align ?? ''}">${c.label}</th>`).join('')}<th></th></tr></thead>
     <tbody>${body}</tbody></table></div></div>`;
 }
 
@@ -146,6 +197,7 @@ export function renderRecurringBills(container: HTMLElement): void {
   container.innerHTML = `
     ${pageHeader('Recurring Bills', '<button class="btn btn-primary btn-sm" data-action="add"><i class="bi bi-plus-lg me-1"></i>Add bill</button>', 'Forecasts only. A payment becomes an actual transaction when marked paid.')}
     <div id="rb-overview">${overviewHtml(data)}</div>
+    ${monthCardRow(state.cardYear, state.month, true, monthCardData(data, state.cardYear))}
     ${filtersHtml(data)}
     <div id="rb-table">${tableHtml(data)}</div>`;
 
@@ -164,7 +216,12 @@ export function renderRecurringBills(container: HTMLElement): void {
   });
 
   container.onclick = async (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
+    const target = e.target as HTMLElement;
+    const monthBtn = target.closest<HTMLElement>('[data-month]');
+    if (monthBtn) { state.month = monthBtn.dataset.month!; if (state.month) state.cardYear = Number(state.month.slice(0, 4)); renderRecurringBills(container); return; }
+    const yearNav = target.closest<HTMLElement>('[data-year-nav]');
+    if (yearNav) { state.cardYear += Number(yearNav.dataset.yearNav); renderRecurringBills(container); return; }
+    const btn = target.closest<HTMLElement>('[data-action]');
     if (!btn) return;
     const bill = dataManager.data.recurringBills.find((b) => b.id === btn.dataset.id);
     const action = btn.dataset.action;

@@ -77,7 +77,50 @@ file is just so nothing gets lost in between.
   header eye-icon toggle (likely in [app.ts](./../src/app.ts) nav) and a matching switch in
   [settings.ts](./../src/pages/settings.ts) for the persisted default.
 
+### 8. Link Sinking Funds to Recurring Bills (auto-linked progress + real transfers)
+
+- **Raised**: wanting the "Recurring bills due" panel to have an Actual vs. Monthly-amount view
+  (done, see #7 below), plus a way to see a multi-month bill's saved-up amount shrink as monthly
+  contributions are made, backed by a real transaction (not just an in-app tracked number).
+- **Design answers from user**: contributions should be logged **manually each month** (not
+  auto-created), and should be a **real transaction** (e.g. a transfer into a savings account),
+  not just a memo/counter.
+- **No-code-change workaround today**: the existing [Sinking Funds](./../src/pages/savings.ts)
+  page already covers most of this —
+  1. Add a Sinking Fund named after the bill, with **Target** = the bill's next due amount and
+     **Expected expense date** = the bill's next due date (from Recurring Bills / Payment
+     Calendar).
+  2. Each month, use **Contribute / withdraw** to log that month's set-aside (the Recurring Bills
+     "Suggested monthly set-aside" card, or `requiredMonthly()` in
+     [savingsService.ts](./../src/services/savingsService.ts), already tells you the amount).
+  3. The fund's card shows balance vs. target with a progress bar and **remaining to save**,
+     which shrinks automatically as contributions are logged — exactly the "big one getting
+     smaller" behaviour.
+  4. When the bill actually comes due: mark the Recurring Bill paid as usual (creates the real
+     expense transaction), then withdraw the fund's balance back to 0 (or just push the fund's
+     expected date out to the next cycle and keep contributing).
+  - **Caveat**: Sinking Fund contributions are their own earmarked ledger (see the note at the
+    bottom of the Sinking Funds page) — they are **not** linked to a real account-to-account
+    Transaction today, so this doesn't fully satisfy "real transaction" unless you additionally log
+    a manual transfer Transaction into a savings account each month (separately, not auto-synced).
+- **Why deferred**: a real data-model link (e.g. `RecurringBill.sinkingFundId`, auto-creating the
+  next cycle's fund when one is paid off, and having a contribution optionally create a matching
+  real Transaction/account transfer) touches `RecurringBill`, `SinkingFund`, `Transaction`, and the
+  Recurring Bills / Transactions / Savings pages — a cross-cutting schema change, not a display
+  tweak, so holding for a planned version per the usual workflow.
+
 ## Implemented
+
+### 7. Transactions "Recurring bills due" panel: Actual vs. Monthly-amount tabs — done
+
+- Added two tabs above the due-bills list: **Actual** (the existing behaviour — real due
+  occurrences, selectable and markable as paid) and **Monthly amount** (every active bill's evenly
+  spread monthly cost via the existing `monthlyEquivalent()` in
+  [recurringService.ts](./../src/services/recurringService.ts), read-only, with a total).
+  Pure display addition, no new data and no change to `markPaid()`/transaction creation. In
+  [transactions.ts](./../src/pages/transactions.ts). Verified via `npm test` (67/67) and a live
+  browser check.
+
 
 ### 2. Recurring Bills page: filtering, per-category colors, column show/hide, more overview — done
 

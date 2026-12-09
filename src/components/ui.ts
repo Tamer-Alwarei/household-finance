@@ -33,6 +33,39 @@ export function monthPicker(id: string, value: string): string {
   return monthField({ id, value, ariaLabel: 'Month', small: true, width: '11rem' });
 }
 
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// Optional per-month figure shown inside a month card (e.g. total due, total spent). `danger`
+// highlights a month worth calling out (e.g. well above average), matching the existing red
+// accent used elsewhere for overdue/exceeded states.
+export interface MonthCardData { value: string; danger?: boolean }
+
+// Row of 12 clickable month "cards" for one calendar year, with < > arrows to browse other years.
+// `selectedMonth` is the full "YYYY-MM" currently in effect. `allowAll` adds an "All months" chip
+// (selected when `selectedMonth` is empty) for pages where "no month filter" is a valid default
+// (e.g. Transactions, Recurring Bills), as opposed to pages that always show exactly one month
+// (Monthly Budget, Payment Calendar), where it should be omitted. `data`, when given, maps
+// "YYYY-MM" to a figure rendered inside that month's card (callers compute whatever is most
+// relevant to their page, e.g. total due or total spent) so the row doubles as an at-a-glance
+// mini-overview, not just a picker.
+export function monthCardRow(year: number, selectedMonth: string, allowAll = false, data?: Record<string, MonthCardData>): string {
+  const cards = MONTH_NAMES.map((name, i) => {
+    const m = `${year}-${String(i + 1).padStart(2, '0')}`;
+    const d = data?.[m];
+    return `<button type="button" class="hf-month-card ${m === selectedMonth ? 'active' : ''} ${d?.danger ? 'hf-month-card-danger' : ''}" data-month="${m}">
+      <span class="hf-month-card-name">${name}</span>
+      ${d ? `<span class="hf-month-card-value">${d.value}</span>` : ''}
+    </button>`;
+  }).join('');
+  const all = allowAll ? `<button type="button" class="hf-month-card hf-month-card-all ${selectedMonth ? '' : 'active'}" data-month=""><span class="hf-month-card-name">All</span></button>` : '';
+  return `<div class="d-flex flex-wrap align-items-stretch gap-2 mb-3">
+    <button type="button" class="hf-icon-btn hf-icon-btn-secondary align-self-center" data-year-nav="-1" aria-label="Previous year"><i class="bi bi-chevron-left"></i></button>
+    <span class="fw-semibold text-center align-self-center" style="min-width:3.5rem">${year}</span>
+    <button type="button" class="hf-icon-btn hf-icon-btn-secondary align-self-center" data-year-nav="1" aria-label="Next year"><i class="bi bi-chevron-right"></i></button>
+    <div class="d-flex flex-wrap gap-2">${all}${cards}</div>
+  </div>`;
+}
+
 export const personOptions = (people: { id: string; name: string }[], extra: { v: string; l: string }[] = []) =>
   [...extra, ...people.map((p) => ({ v: p.id, l: p.name }))];
 

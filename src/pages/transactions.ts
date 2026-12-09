@@ -4,14 +4,90 @@ import { validateTransaction } from '../services/validationService.js';
 import { confirmDialog } from '../components/confirmationDialog.js';
 import { dateField, initPickers } from '../components/datePicker.js';
 import { ensureModal, hideModal, showModal } from '../components/modal.js';
-import { personBadge, pill } from '../components/ui.js';
+import { monthCardRow, personBadge, pill, type MonthCardData } from '../components/ui.js';
 import { accountName } from '../services/accountService.js';
+import { dueItems, markPaid, monthlyEquivalent, type DueItem } from '../services/recurringService.js';
+import { addDays, todayStr } from '../utils/dateUtils.js';
 import { escapeHtml, formatMoney } from '../utils/format.js';
 import { generateId } from '../utils/idGenerator.js';
 type SortKey = 'date' | 'title' | 'category' | 'amount';
 
-// Kept at module level so filters survive re-renders (e.g. after a save).
-const state = { search: '', type: '', category: '', sortKey: 'date' as SortKey, sortDir: -1, selected: new Set<string>() };
+// Kept at module level so filters survive re-renders (e.g. after a save). `month` is empty by
+// default (= no filter, show every date) since the month-card row is additive on top of the
+// existing filters, not a replacement for "see everything".
+const state = { search: '', type: '', category: '', month: '', cardYear: Number(todayStr().slice(0, 4)), sortKey: 'date' as SortKey, sortDir: -1, selected: new Set<string>(), dueSelected: new Set<string>(), dueTab: 'actual' as 'actual' | 'monthly' };
+
+const dueKey = (billId: string, due: string) => `${billId}|${due}`;
+
+// Unpaid recurring-bill occurrences, past year through the next 60 days — the pool the right-hand
+// "mark as paid" panel picks from. Marking paid reuses the same markPaid() as the Payment Calendar,
+// which is idempotent (a second call for an already-paid due date does nothing), so this can never
+// create a duplicate transaction.
+function pendingDue(data: AppData): DueItem[] {
+  const today = todayStr();
+  return dueItems(data, addDays(today, -365), addDays(today, 60)).filter((i) => !i.paid);
+}
+
+// "Actual" shows each bill's real due occurrence (what the Payment Calendar also shows) and is the
+// only tab that can be marked paid. "Monthly" shows every active bill's evenly-spread monthly cost
+// (reusing the same monthlyEquivalent() the Recurring Bills overview card uses) for bills whose
+// real due amount only lands in some months (e.g. a quarterly bill) — a read-only budgeting view,
+// not a list of things to mark paid, since there's no real due date attached to that number.
+function dueActualHtml(data: AppData, money: (n: number) => string): string {
+  const items = pendingDue(data);
+  const allSelected = items.length > 0 && items.every((i) => state.dueSelected.has(dueKey(i.bill.id, i.due)));
+  const rows = items.length
+    ? items.map((i) => {
+        const key = dueKey(i.bill.id, i.due);
+        return `<label class="d-flex align-items-start gap-2 border-bottom py-2 mb-0">
+          <input type="checkbox" class="form-check-input mt-1 due-select" data-key="${key}" ${state.dueSelected.has(key) ? 'checked' : ''}>
+          <span class="flex-grow-1">
+            <span class="d-block fw-semibold">${escapeHtml(i.bill.name)}</span>
+            <span class="d-block small text-body-secondary">${i.due} · ${money(i.amount)}${i.overdue ? ' · <span class="text-danger">overdue</span>' : ''}</span>
+          </span>
+        </label>`;
+      }).join('')
+    : '<div class="small text-body-secondary">Nothing due.</div>';
+  return `<div class="d-flex justify-content-between align-items-center mb-2">
+      <span class="small text-body-secondary">Unpaid occurrences, newest first</span>
+      ${items.length ? `<button type="button" class="btn btn-link btn-sm p-0" id="tx-due-selectall">${allSelected ? 'Clear' : 'Select all'}</button>` : ''}
+    </div>
+    <div class="flex-grow-1 overflow-auto" style="min-height:0">${rows}</div>
+    <button type="button" class="btn btn-primary btn-sm w-100 mt-3" id="tx-due-mark" ${state.dueSelected.size ? '' : 'disabled'}>
+      <i class="bi bi-check2-circle me-1"></i>${state.dueSelected.size ? `Mark ${state.dueSelected.size} as paid` : 'Mark selected as paid'}
+    </button>`;
+}
+
+function dueMonthlyHtml(data: AppData, money: (n: number) => string): string {
+  const bills = data.recurringBills.filter((b) => b.active).map((b) => ({ bill: b, monthly: monthlyEquivalent(b) })).sort((a, b) => b.monthly - a.monthly);
+  const total = bills.reduce((s, b) => s + b.monthly, 0);
+  const rows = bills.length
+    ? bills.map(({ bill, monthly }) => `<div class="d-flex justify-content-between align-items-start border-bottom py-2">
+          <span class="fw-semibold">${escapeHtml(bill.name)}</span>
+          <span class="text-nowrap">${money(monthly)}<span class="text-body-secondary">/mo</span></span>
+        </div>`).join('')
+    : '<div class="small text-body-secondary">No active recurring bills.</div>';
+  return `<div class="small text-body-secondary mb-2">Evenly spread cost per month, including bills not due this month</div>
+    <div class="flex-grow-1 overflow-auto" style="min-height:0">${rows}</div>
+    <div class="d-flex justify-content-between align-items-center fw-bold mt-3 pt-2 border-top">
+      <span>Total</span><span>${money(total)}/mo</span>
+    </div>`;
+}
+
+function dueSidebarHtml(): string {
+  const { data } = dataManager;
+  const money = (n: number) => formatMoney(n, data.settings.currency);
+  return `<div class="card hf-due-panel d-flex flex-column"><div class="card-body d-flex flex-column flex-grow-1 overflow-hidden">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h6 mb-0">Recurring bills due</h2>
+    </div>
+    <div class="btn-group btn-group-sm mb-2" role="group">
+      <button type="button" class="btn ${state.dueTab === 'actual' ? 'btn-primary' : 'btn-outline-primary'}" data-due-tab="actual">Actual</button>
+      <button type="button" class="btn ${state.dueTab === 'monthly' ? 'btn-primary' : 'btn-outline-primary'}" data-due-tab="monthly">Monthly amount</button>
+    </div>
+    ${state.dueTab === 'actual' ? dueActualHtml(data, money) : dueMonthlyHtml(data, money)}
+  </div></div>`;
+}
 
 const TYPES: TransactionType[] = ['expense', 'income', 'savings', 'transfer'];
 const STATUSES = ['planned', 'unpaid', 'paid', 'overdue'];
@@ -37,7 +113,7 @@ function visibleTransactions(): Transaction[] {
   const catName = (id: string) => data.categories.find((c) => c.id === id)?.name ?? id;
   const q = state.search.trim().toLowerCase();
   return data.transactions
-    .filter((t) => (!state.type || t.type === state.type) && (!state.category || t.categoryId === state.category))
+    .filter((t) => (!state.type || t.type === state.type) && (!state.category || t.categoryId === state.category) && (!state.month || t.date.slice(0, 7) === state.month))
     .filter((t) => !q || `${t.title} ${t.notes ?? ''} ${catName(t.categoryId)}`.toLowerCase().includes(q))
     .sort((a, b) => {
       const va = state.sortKey === 'category' ? catName(a.categoryId) : a[state.sortKey];
@@ -82,6 +158,25 @@ function sortHeader(key: SortKey, label: string, cls = ''): string {
   return `<th class="${cls}"><button class="btn btn-link p-0 text-reset fw-semibold text-decoration-none" data-sort="${key}">${label}${arrow}</button></th>`;
 }
 
+// Total expenses per month of the browsed year, across all transactions (ignores the search/type/
+// category filters, same reasoning as the other pages' card figures: it reads as "the household's
+// total for that month" regardless of what's currently being searched for).
+function monthCardData(data: AppData, year: number): Record<string, MonthCardData> {
+  const money = (n: number) => formatMoney(n, data.settings.currency);
+  const totals: Record<string, number> = {};
+  data.transactions.forEach((t) => {
+    if (t.type !== 'expense' || Number(t.date.slice(0, 4)) !== year) return;
+    const m = t.date.slice(0, 7);
+    totals[m] = (totals[m] ?? 0) + t.amount;
+  });
+  const out: Record<string, MonthCardData> = {};
+  for (let k = 0; k < 12; k++) {
+    const m = `${year}-${String(k + 1).padStart(2, '0')}`;
+    out[m] = { value: money(totals[m] ?? 0) };
+  }
+  return out;
+}
+
 export function renderTransactions(container: HTMLElement): void {
   const { data } = dataManager;
   const options = (items: { v: string; l: string }[], sel: string, all: string) =>
@@ -96,6 +191,7 @@ export function renderTransactions(container: HTMLElement): void {
         <button class="btn btn-primary btn-sm" id="tx-add"><i class="bi bi-plus-lg me-1"></i>Add</button>
       </div>
     </div>
+    ${monthCardRow(state.cardYear, state.month, true, monthCardData(data, state.cardYear))}
     <div class="row g-2 mb-3">
       <div class="col-12 col-md-6 col-lg-5">
         <input type="search" class="form-control" id="tx-search" placeholder="Search title, notes, category" value="${escapeHtml(state.search)}">
@@ -107,18 +203,23 @@ export function renderTransactions(container: HTMLElement): void {
         <select class="form-select" id="tx-category" aria-label="Category">${options(data.categories.map((c) => ({ v: c.id, l: c.name })), state.category, 'All categories')}</select>
       </div>
     </div>
-    <div class="card"><div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead><tr>
-          <th style="width:2rem"><input class="form-check-input" type="checkbox" id="tx-select-all" aria-label="Select all"></th>
-          ${sortHeader('date', 'Date')}${sortHeader('title', 'Title')}${sortHeader('category', 'Category', 'd-none d-md-table-cell')}
-          <th class="d-none d-lg-table-cell">Type</th><th class="d-none d-lg-table-cell">Paid by</th>
-          <th class="d-none d-xl-table-cell">Account</th><th class="d-none d-xl-table-cell">Status</th>
-          ${sortHeader('amount', 'Amount', 'text-end')}<th></th>
-        </tr></thead>
-        <tbody id="tx-body">${tableRowsHtml()}</tbody>
-      </table>
-    </div></div>`;
+    <div class="row g-3">
+      <div class="col-12 col-xl-8">
+        <div class="card"><div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead><tr>
+              <th style="width:2rem"><input class="form-check-input" type="checkbox" id="tx-select-all" aria-label="Select all"></th>
+              ${sortHeader('date', 'Date')}${sortHeader('title', 'Title')}${sortHeader('category', 'Category', 'd-none d-md-table-cell')}
+              <th class="d-none d-lg-table-cell">Type</th><th class="d-none d-lg-table-cell">Paid by</th>
+              <th class="d-none d-xl-table-cell">Account</th><th class="d-none d-xl-table-cell">Status</th>
+              ${sortHeader('amount', 'Amount', 'text-end')}<th></th>
+            </tr></thead>
+            <tbody id="tx-body">${tableRowsHtml()}</tbody>
+          </table>
+        </div></div>
+      </div>
+      <div class="col-12 col-xl-4" id="tx-due-panel">${dueSidebarHtml()}</div>
+    </div>`;
 
   const refresh = () => {
     container.querySelector('#tx-body')!.innerHTML = tableRowsHtml();
@@ -147,12 +248,41 @@ export function renderTransactions(container: HTMLElement): void {
   // Delegated listeners: rows are re-rendered often.
   container.onclick = async (e) => {
     const target = e.target as HTMLElement;
+    const monthBtn = target.closest<HTMLElement>('[data-month]');
+    if (monthBtn) { state.month = monthBtn.dataset.month!; if (state.month) state.cardYear = Number(state.month.slice(0, 4)); renderTransactions(container); return; }
+    const yearNav = target.closest<HTMLElement>('[data-year-nav]');
+    if (yearNav) { state.cardYear += Number(yearNav.dataset.yearNav); renderTransactions(container); return; }
     const sortBtn = target.closest<HTMLElement>('[data-sort]');
     if (sortBtn) {
       const key = sortBtn.dataset.sort as SortKey;
       state.sortDir = state.sortKey === key ? -state.sortDir : 1;
       state.sortKey = key;
       renderTransactions(container);
+      return;
+    }
+    const dueTabBtn = target.closest<HTMLElement>('[data-due-tab]');
+    if (dueTabBtn) {
+      state.dueTab = dueTabBtn.dataset.dueTab as 'actual' | 'monthly';
+      container.querySelector('#tx-due-panel')!.innerHTML = dueSidebarHtml();
+      return;
+    }
+    if (target.closest('#tx-due-selectall')) {
+      const items = pendingDue(dataManager.data);
+      const allSelected = items.every((i) => state.dueSelected.has(dueKey(i.bill.id, i.due)));
+      items.forEach((i) => (allSelected ? state.dueSelected.delete(dueKey(i.bill.id, i.due)) : state.dueSelected.add(dueKey(i.bill.id, i.due))));
+      container.querySelector('#tx-due-panel')!.innerHTML = dueSidebarHtml();
+      return;
+    }
+    if (target.closest('#tx-due-mark')) {
+      const keys = [...state.dueSelected];
+      state.dueSelected.clear();
+      dataManager.update((d) => {
+        for (const key of keys) {
+          const [billId, due] = key.split('|');
+          const bill = d.recurringBills.find((b) => b.id === billId);
+          if (bill) markPaid(d, bill, due);
+        }
+      });
       return;
     }
     const btn = target.closest<HTMLElement>('[data-action]');
@@ -169,11 +299,41 @@ export function renderTransactions(container: HTMLElement): void {
   };
   container.onchange = (e) => {
     const box = e.target as HTMLInputElement;
+    if (box.classList.contains('due-select')) {
+      box.checked ? state.dueSelected.add(box.dataset.key!) : state.dueSelected.delete(box.dataset.key!);
+      const markBtn = container.querySelector<HTMLButtonElement>('#tx-due-mark')!;
+      markBtn.disabled = state.dueSelected.size === 0;
+      markBtn.innerHTML = `<i class="bi bi-check2-circle me-1"></i>${state.dueSelected.size ? `Mark ${state.dueSelected.size} as paid` : 'Mark selected as paid'}`;
+      const items = pendingDue(dataManager.data);
+      const selAllBtn = container.querySelector<HTMLButtonElement>('#tx-due-selectall');
+      if (selAllBtn) selAllBtn.textContent = items.length && items.every((i) => state.dueSelected.has(dueKey(i.bill.id, i.due))) ? 'Clear' : 'Select all';
+      return;
+    }
     if (!box.classList.contains('row-select')) return;
     box.checked ? state.selected.add(box.dataset.id!) : state.selected.delete(box.dataset.id!);
     updateBulkButton(container);
   };
   updateBulkButton(container);
+  sizeDuePanel(container);
+}
+
+// The side panel's max-height has to be based on where it actually starts on screen (below the
+// header, the page title row and the filter row — whatever happens to be above it), not just the
+// header height; otherwise on a short table there's still extra space below the fold and the page
+// scrolls just to reveal the bottom of the panel even though nothing on the table needed it.
+let resizeHandler: (() => void) | null = null;
+function sizeDuePanel(container: HTMLElement): void {
+  const panel = container.querySelector<HTMLElement>('#tx-due-panel');
+  if (!panel) return;
+  const apply = () => {
+    if (!document.body.contains(panel) || window.innerWidth < 1200) { panel.style.removeProperty('--hf-due-panel-maxh'); return; }
+    const top = panel.getBoundingClientRect().top;
+    panel.style.setProperty('--hf-due-panel-maxh', `calc(100vh - ${Math.round(top)}px - 1rem)`);
+  };
+  apply();
+  if (resizeHandler) window.removeEventListener('resize', resizeHandler);
+  resizeHandler = apply;
+  window.addEventListener('resize', resizeHandler);
 }
 
 function updateBulkButton(container: HTMLElement): void {

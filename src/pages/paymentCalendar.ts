@@ -1,11 +1,11 @@
 import { dataManager } from '../data/dataManager.js';
 import { dueItems, markPaid, type DueItem } from '../services/recurringService.js';
 import { initPickers } from '../components/datePicker.js';
-import { emptyState, monthPicker, pageHeader } from '../components/ui.js';
+import { emptyState, monthCardRow, pageHeader, type MonthCardData } from '../components/ui.js';
 import { escapeHtml, formatMoney } from '../utils/format.js';
 import { addDays, daysInMonth, fmtDate, monthRange, parseDate, todayStr } from '../utils/dateUtils.js';
 
-const view = { month: todayStr().slice(0, 7), mode: 'month' as 'month' | 'year', person: '', category: '', status: '' };
+const view = { month: todayStr().slice(0, 7), cardYear: Number(todayStr().slice(0, 4)), mode: 'month' as 'month' | 'year', person: '', category: '', status: '' };
 
 const matches = (i: DueItem) =>
   (!view.person || i.bill.paidBy === view.person) &&
@@ -31,14 +31,18 @@ export function renderPaymentCalendar(container: HTMLElement): void {
   const upcoming = (days: number) => dueItems(data, today, addDays(today, days)).filter((i) => !i.paid && matches(i));
   const overdue = dueItems(data, addDays(today, -365), addDays(today, -1)).filter((i) => i.overdue && matches(i));
 
-  // Expected total per month of the year, highlighting months well above average.
-  const year = Number(view.month.slice(0, 4));
+  // Expected total per month of the browsed year, highlighting months well above average. Also
+  // doubles as the figure shown inside each month card above, so browsing a year with the < >
+  // arrows previews its totals before picking a month.
+  const year = view.cardYear;
   const yearTotals = Array.from({ length: 12 }, (_, k) => {
     const m = `${year}-${String(k + 1).padStart(2, '0')}`;
     const { from, to } = monthRange(m);
     return { m, total: dueItems(data, from, to).filter(matches).reduce((s, i) => s + i.amount, 0) };
   });
   const avg = yearTotals.reduce((s, y) => s + y.total, 0) / 12;
+  const cardData: Record<string, MonthCardData> = {};
+  yearTotals.forEach((y) => (cardData[y.m] = { value: money(y.total), danger: avg > 0 && y.total > avg * 1.3 }));
 
   const { from, to } = monthRange(view.month);
   const items = dueItems(data, from, to).filter(matches);
@@ -57,8 +61,8 @@ export function renderPaymentCalendar(container: HTMLElement): void {
 
   container.innerHTML = `
     ${pageHeader('Payment Calendar', '', 'Expected recurring bills. Marking paid creates the actual transaction.')}
+    ${monthCardRow(view.cardYear, view.month, false, cardData)}
     <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
-      ${monthPicker('cal-month', view.month)}
       <div class="btn-group btn-group-sm" role="group">
         <button class="btn btn-outline-primary ${view.mode === 'month' ? 'active' : ''}" data-mode="month">Month</button>
         <button class="btn btn-outline-primary ${view.mode === 'year' ? 'active' : ''}" data-mode="year">Year</button>
@@ -89,17 +93,19 @@ export function renderPaymentCalendar(container: HTMLElement): void {
     </div>`;
 
   initPickers(container);
-  const bind = (id: string, key: 'person' | 'category' | 'status' | 'month') =>
+  const bind = (id: string, key: 'person' | 'category' | 'status') =>
     container.querySelector(`#${id}`)!.addEventListener('change', (e) => {
-      const v = (e.target as HTMLInputElement).value;
-      if (key === 'month' && !v) return;
-      view[key] = v;
+      view[key] = (e.target as HTMLInputElement).value;
       renderPaymentCalendar(container);
     });
-  bind('cal-month', 'month'); bind('cal-person', 'person'); bind('cal-category', 'category'); bind('cal-status', 'status');
+  bind('cal-person', 'person'); bind('cal-category', 'category'); bind('cal-status', 'status');
 
   container.onclick = (e) => {
     const t = e.target as HTMLElement;
+    const monthBtn = t.closest<HTMLElement>('[data-month]');
+    if (monthBtn) { view.month = monthBtn.dataset.month!; view.cardYear = Number(view.month.slice(0, 4)); renderPaymentCalendar(container); return; }
+    const yearNav = t.closest<HTMLElement>('[data-year-nav]');
+    if (yearNav) { view.cardYear += Number(yearNav.dataset.yearNav); renderPaymentCalendar(container); return; }
     const mode = t.closest<HTMLElement>('[data-mode]')?.dataset.mode;
     if (mode) { view.mode = mode as 'month' | 'year'; renderPaymentCalendar(container); return; }
     const pay = t.closest<HTMLElement>('[data-pay]')?.dataset.pay;
